@@ -9,11 +9,10 @@
 <meta name="viewport"
       content="width=device-width, initial-scale=1.0">
 
-<title>QuakeWide v0.001_OPENBETA_3</title>
+<title>QuakeWide v0.001_OPENBETA_4</title>
 
 <link rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
 
@@ -72,8 +71,8 @@ body {
 
 #EQInfoHypocenter {
     position: absolute;
-    top: 5%;
-    left: 23%;
+    top: 5.5%;
+    left: 28%;
     width: 75%;
     text-align: center;
     font-size: 10px;
@@ -84,10 +83,10 @@ body {
     position: absolute;
 
     /* 最大震度の四角形 */
-    top: 5.4%;
-    left: 0.4%;
+    top: 5.2%;
+    left: 1.0%;
 
-    width: 28.5%;
+    width: 28.1%;
     height: 23.7%;
     /* 数字を中央配置 */
     display: flex;
@@ -99,9 +98,6 @@ body {
     white-space: nowrap;
     /* 背景 */
     background-color: transparent;
-    /* 枠線 */
-    border: 2px solid white;
-    box-sizing: border-box;
 
     color: white;
     z-index: 1;
@@ -384,6 +380,151 @@ body {
     font-family: Arial, sans-serif;
 }
 
+/* ============================
+   EEW情報表示
+============================ */
+
+#eewPage {
+    position: relative;
+    width: 100%;
+    height: auto;
+}
+
+/* SVG */
+#eewInfoUI {
+    display: block;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+}
+
+/* 情報表示レイヤー */
+#EEWInfoOverlay {
+    position: absolute;
+    inset: 0;
+
+    color: white;
+    font-family: "Yu Gothic", sans-serif;
+    font-weight: bold;
+
+    pointer-events: none;
+}
+
+/* EEW待機中・取消中は文字を非表示 */
+#EEWInfoOverlay.eewHidden {
+    display: none;
+}
+
+#EEWInfoSerial {
+    position: absolute;
+
+    /* SVG内の数字表示位置 */
+    top: 6%;
+    left: 73%;
+
+    width: 9%;
+    height: 15%;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    text-align: center;
+    font-size: 2em;
+    line-height: 1;
+
+    white-space: nowrap;
+}
+
+/* 予想最大震度 */
+#EEWInfoIntensity {
+    position: absolute;
+
+    top: 37%;
+    left: 1%;
+    width: 31%;
+    height: 62%;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 5em;
+    font-weight: bold;
+    white-space: nowrap;
+
+    /* 背景色はJavaScriptで変更 */
+    background-color: transparent;
+
+    /* 地震情報と同じ設定 */
+    box-sizing: border-box;
+    text-align: center;
+
+    color: white;
+    z-index: 1;
+    pointer-events: none;
+}
+
+/* 震央地名 */
+#EEWInfoHypocenter {
+    position: absolute;
+
+    top: 40%;
+    left: 35%;
+    width: 80%;
+
+    text-align: left;
+    font-size: 1.2em;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 発生時刻 */
+#EEWInfoTime {
+    position: absolute;
+
+    top: 55%;
+    left: 40%;
+    width: 60%;
+
+    text-align: left;
+    font-size: 1.1em;
+}
+
+/* マグニチュード */
+#EEWInfoMagnitude {
+    position: absolute;
+
+    top: 71%;
+    left: 48%;
+
+    font-size: 1.5em;
+}
+
+/* 深さ */
+#EEWInfoDepth {
+    position: absolute;
+
+    top: 71%;
+    left: 74%;
+
+    font-size: 1.5em;
+}
+
+/* 震度5弱・5強・6弱・6強 */
+#EEWInfoIntensity .intensitySign {
+    font-size: 0.35em;
+    font-weight: 900;
+
+    position: relative;
+    top: -0.65em;
+    margin-left: -0.08em;
+
+    font-family: Arial, sans-serif;
+}
+
 </style>
 </head>
 
@@ -401,7 +542,7 @@ const map = L.map("map", {
     attributionControl: false,
     minZoom: 3,
     maxZoom: 9
-}).setView([35, 145], 5);
+}).setView([35, 135], 5);
 
 map.createPane("hypoPane");
 map.getPane("hypoPane").style.zIndex = 1000;
@@ -415,6 +556,7 @@ map.getPane("wavePane").style.zIndex = 1100;
 
 let ipfMarker = null;
 let plumMarker = null;
+let eqInfoMarker = null;
 
 let pWaveCircle = null;
 let sWaveCircle = null;
@@ -434,8 +576,8 @@ const firstEEWSound =
 const eqInfoSound =
     new Audio("sounds/3_Eq_Info.wav");
 
-const not1stEEWSound =
-    new Audio("sounds/10_Not1stEEW.wav");
+const eewCancelSound =
+    new Audio("sounds/7_EEWcancel.wav");
 
 const eewForecastSound =
     new Audio("sounds/8_EEW1.wav");
@@ -443,8 +585,12 @@ const eewForecastSound =
 const eewWarningSound =
     new Audio("sounds/9_EEW2.wav");
 
+const not1stEEWSound =
+new Audio("sounds/10_Not1stEEW.wav");
+
 const eewEndSound =
     new Audio("sounds/11_EEWEND.wav");
+
 /* ============================
    IPF
 ============================ */
@@ -478,8 +624,20 @@ function drawIPF(lat, lon) {
 
 function drawEQInfoHypo(lat, lon) {
 
-    if (ipfMarker) {
-        map.removeLayer(ipfMarker);
+    const latitude = Number(lat);
+    const longitude = Number(lon);
+
+    if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        Math.abs(latitude) > 90 ||
+        Math.abs(longitude) > 180
+    ) {
+        return;
+    }
+
+    if (eqInfoMarker) {
+        map.removeLayer(eqInfoMarker);
     }
 
     const icon = L.icon({
@@ -489,12 +647,12 @@ function drawEQInfoHypo(lat, lon) {
         className: "noPointer"
     });
 
-    ipfMarker = L.marker(
-        [lat, lon],
+    eqInfoMarker = L.marker(
+        [latitude, longitude],
         {
             icon,
             pane: "hypoPane",
-            zIndexOffset: 10000
+            zIndexOffset: 9000
         }
     ).addTo(map);
 }
@@ -582,10 +740,45 @@ function drawSwave(lat, lon, radiusKm) {
    EEWアニメーション
 ============================ */
 
+/* ============================
+   EEWアニメーション
+============================ */
+
+// 現在の予報円の中心座標
+let currentWaveLat = null;
+let currentWaveLon = null;
+
 function startWaveAnimation(lat, lon) {
 
-    if (eewAnimationId) {
-        cancelAnimationFrame(eewAnimationId);
+    // 最新の震源座標を保存
+    currentWaveLat = Number(lat);
+    currentWaveLon = Number(lon);
+
+    if (
+        !Number.isFinite(currentWaveLat) ||
+        !Number.isFinite(currentWaveLon)
+    ) {
+        return;
+    }
+
+    // 既存の予報円があれば即座に移動
+    if (pWaveCircle) {
+        pWaveCircle.setLatLng([
+            currentWaveLat,
+            currentWaveLon
+        ]);
+    }
+
+    if (sWaveCircle) {
+        sWaveCircle.setLatLng([
+            currentWaveLat,
+            currentWaveLon
+        ]);
+    }
+
+    // アニメーション実行中なら新しく開始しない
+    if (eewAnimationId !== null) {
+        return;
     }
 
     function animate() {
@@ -593,28 +786,27 @@ function startWaveAnimation(lat, lon) {
         const elapsedSec =
             (Date.now() - originTime) / 1000;
 
-        const pRadius =
-            elapsedSec * 6.0;
+        const elapsed =
+            Math.max(0, elapsedSec);
 
-        const sRadius =
-            elapsedSec * 3.5;
+        const pRadius = elapsed * 6.0;
+        const sRadius = elapsed * 3.5;
 
+        // 常に最新の震源座標を使用
         drawPwave(
-            lat,
-            lon,
+            currentWaveLat,
+            currentWaveLon,
             pRadius
         );
 
         drawSwave(
-            lat,
-            lon,
+            currentWaveLat,
+            currentWaveLon,
             sRadius
         );
 
         eewAnimationId =
-            requestAnimationFrame(
-                animate
-            );
+            requestAnimationFrame(animate);
     }
 
     animate();
@@ -665,6 +857,10 @@ function stopEEW() {
 
         plumMarker = null;
     }
+
+    currentWaveLat = null;
+    currentWaveLon = null;
+
 }
 
 /* ============================
@@ -730,105 +926,124 @@ function startEEWTest() {
 let p2pWS = null;
 let reconnectTimer = null;
 
+/* ============================
+   P2P WebSocket接続管理
+============================ */
+
+let p2pConnectionId = 0;
+
 function connectP2P() {
 
-    document.getElementById(
-        "status"
-    ).textContent =
-        "接続中...";
-
-    if (p2pWS) {
-        p2pWS.close();
+    // 再接続タイマーを解除
+    if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
     }
 
-    p2pWS = new WebSocket(
+    // 接続世代を更新
+    const connectionId = ++p2pConnectionId;
+
+    // 古いWebSocketを切断
+    if (p2pWS) {
+
+        p2pWS.onopen = null;
+        p2pWS.onmessage = null;
+        p2pWS.onerror = null;
+        p2pWS.onclose = null;
+
+        if (
+            p2pWS.readyState === WebSocket.OPEN ||
+            p2pWS.readyState === WebSocket.CONNECTING
+        ) {
+            p2pWS.close();
+        }
+    }
+
+    document.getElementById("status").textContent =
+        "P2P接続中...";
+
+    const ws = new WebSocket(
         "wss://api.p2pquake.net/v2/ws"
     );
 
-p2pWS.onopen = () => {
+    p2pWS = ws;
 
-    console.log(
-        "P2P接続成功"
-    );
+    // 現在有効な接続か確認
+    const isCurrent = () =>
+        connectionId === p2pConnectionId &&
+        p2pWS === ws;
 
-    document.getElementById(
-        "status"
-    ).textContent =
-        "P2P接続成功";
+    ws.onopen = () => {
 
-    if (reconnectTimer) {
+        if (!isCurrent()) return;
 
-            clearTimeout(
-                reconnectTimer
+        console.log("P2P接続成功");
+
+        document.getElementById("status").textContent =
+            "P2P接続成功";
+    };
+
+    ws.onmessage = event => {
+
+        if (!isCurrent()) return;
+
+        try {
+
+            const data = JSON.parse(event.data);
+
+            handleP2P(data);
+
+        } catch (err) {
+
+            console.error(
+                "P2P受信処理エラー",
+                err
             );
-
-            reconnectTimer = null;
         }
     };
 
-    p2pWS.onmessage = event => {
+    ws.onerror = event => {
 
-    console.log(
-        "WS受信",
-        event.data
-    );
+        if (!isCurrent()) return;
 
-    try {
+        console.error("P2P通信エラー", event);
 
-        const data =
-            JSON.parse(
-                event.data
-            );
+        if (
+            ws.readyState === WebSocket.OPEN ||
+            ws.readyState === WebSocket.CONNECTING
+        ) {
+            ws.close();
+        }
+    };
 
-        handleP2P(data);
+    ws.onclose = () => {
 
-    } catch (err) {
+        if (!isCurrent()) return;
 
-        console.error(err);
+        console.log("P2P切断");
 
-    }
-};
+        document.getElementById("status").textContent =
+            "P2P切断";
 
-
-
-p2pWS.onclose = () => {
-
-    console.log(
-        "P2P切断"
-    );
-
-    document.getElementById(
-        "status"
-    ).textContent =
-        "P2P切断";
-
-    startReconnect();
-};
-
-    p2pWS.onerror = () => {
-
-        console.log(
-            "P2Pエラー"
-        );
-
-        p2pWS.close();
+        startReconnect();
     };
 }
 
 function startReconnect() {
 
-    if (reconnectTimer) return;
+    if (reconnectTimer !== null) {
+        return;
+    }
 
-    reconnectTimer =
-        setTimeout(() => {
+    reconnectTimer = setTimeout(() => {
 
-            console.log(
-                "再接続"
-            );
+        reconnectTimer = null;
 
-            connectP2P();
+        console.log("P2P再接続");
 
-        }, 5000);
+        connectP2P();
+
+    }, 5000);
 }
 
 function showIPFHypocenter(
@@ -848,11 +1063,6 @@ function showIPFHypocenter(
     drawIPF(
         lat,
         lon
-    );
-
-    map.flyTo(
-        [lat, lon],
-        7
     );
 
     console.log(
@@ -1050,196 +1260,475 @@ function showPLUMHypocenter(
         lon
     );
 
-    map.flyTo(
-        [lat, lon],
-        7
-    );
-
     console.log(
         "PLUM仮定震源"
     );
 
 }
 
-    function handleEEW(data) {
+/* ============================
+   EEW初報時のみ地図移動
+============================ */
 
-    if (data.cancelled === true) {
+// 地図移動済みのEEWイベント
+const centeredEEWEvents = new Set();
 
-    console.log("EEW取消");
+function moveMapOnFirstEEW(eventId, lat, lon) {
 
+    if (eventId == null || eventId === "") {
+        return;
+    }
+
+    const id = String(eventId);
+
+    // 同じ地震では2回以上移動しない
+    if (centeredEEWEvents.has(id)) {
+        return;
+    }
+
+    if (
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lon) ||
+        Math.abs(lat) > 90 ||
+        Math.abs(lon) > 180
+    ) {
+        return;
+    }
+
+    // 移動済みとして記録
+    centeredEEWEvents.add(id);
+
+    // 初回のみ震源へ移動
+    map.flyTo([lat, lon], 7);
+
+    console.log(
+        "EEW初報 地図移動",
+        id,
+        lat,
+        lon
+    );
+}
+
+/* ============================
+   Wolfx EEW予報 地図描画
+============================ */
+
+function drawWolfxForecast(data) {
+
+    // 震源座標
+    const lat = Number(data.Latitude);
+    const lon = Number(data.Longitude);
+
+    const hasValidHypo =
+        data.Latitude != null &&
+        data.Longitude != null &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lon) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lon >= -180 &&
+        lon <= 180 &&
+        lat !== -200 &&
+        lon !== -200;
+
+    // 前のEEWのマーカー・予報円を削除
     stopEEW();
 
-    eewEndSound.currentTime = 0;
-    eewEndSound.play().catch(console.error);
+    if (!hasValidHypo) {
 
-    return;
-}
-    const eewId = data.issue?.eventId ?? data.id;
-    const serial = Number(data.issue?.serial);
-    const isFirstReport =
-    
-    lastEEWId !== eewId;
+        console.log(
+            "Wolfx: 震源座標がないため描画しません"
+        );
 
-        if (isFirstReport) {
-
-            firstEEWSound.currentTime = 0;
-            firstEEWSound.play()
-                .catch(console.error);
-
-        forecastPlayed = false;
-        warningPlayed = false;
-
-            lastEEWId = eewId;
-
-        } else {
-
-        not1stEEWSound.currentTime = 0;
-        not1stEEWSound.play()
-            .catch(console.error);
+        return;
     }
+
+    // 仮定震源要素
+    const isPLUM =
+        data.isAssumption === true;
+
+        // EEW初回受信時のみ地図移動
+        moveMapOnFirstEEW(
+        data.EventID,
+        lat,
+        lon
+        );
+
+    if (isPLUM) {
+
+        showPLUMHypocenter(lat, lon);
+
+        console.log(
+            "Wolfx: 仮定震源要素を表示"
+        );
+
+        // 仮定震源要素では予報円を表示しない
+        return;
+    }
+
+    // IPF震源
+    showIPFHypocenter(
+        lat,
+        lon,
+        data.Magnitude,
+        data.Depth
+    );
+
+    // 発生時刻を解析（日本時間）
+    const timeString = data.OriginTime;
+
+    if (typeof timeString !== "string") {
+        console.log("Wolfx: 発生時刻不明");
+        return;
+    }
+
+    const normalizedTime = timeString
+        .trim()
+        .replace(/\//g, "-")
+        .replace(" ", "T");
+
+    const parsedTime = Date.parse(
+        normalizedTime +
+        (/[zZ]$|[+-]\d{2}:\d{2}$/.test(normalizedTime)
+            ? ""
+            : "+09:00")
+    );
+
+    if (!Number.isFinite(parsedTime)) {
+
+        console.log(
+            "Wolfx: 発生時刻の解析に失敗",
+            timeString
+        );
+
+        return;
+    }
+
+    // 古い情報や未来の時刻による異常な予報円を防止
+    const elapsedSec =
+        (Date.now() - parsedTime) / 1000;
+
+    if (elapsedSec < 0 || elapsedSec > 180) {
+
+        console.log(
+            "Wolfx: 発生時刻が描画対象範囲外",
+            elapsedSec
+        );
+
+        return;
+    }
+
+    originTime = parsedTime;
+
+    // P波・S波アニメーション開始
+    startWaveAnimation(lat, lon);
+
+    console.log(
+        "Wolfx予報円描画開始",
+        {
+            lat,
+            lon,
+            elapsedSec
+        }
+    );
+}
+
+    /* ============================
+   P2P EEW警報処理
+============================ */
+
+function handleEEW(data) {
+
+        const incomingEventId = String(
+        data.issue?.eventId ?? ""
+    );
+
+    if (
+        data.cancelled === true &&
+        (
+            currentEEWEventId === null ||
+            incomingEventId !== currentEEWEventId
+        )
+    ) {
+        console.log(
+            "別イベントの取消を無視",
+            incomingEventId
+        );
+
+        return;
+    }
+
+    // EEWタブ更新
+    updateEEWInfo(data, "warning");
+
+    // EEW予想震度を都道府県に反映
+    if (data.cancelled !== true) {
+
+        updateEEWPrefIntensity(
+            data.areas
+        );
+
+    }
+
+    // 取消
+    if (data.cancelled === true) {
+
+        setTab(1);
+
+        console.log("EEW取消");
 
         stopEEW();
 
-        const eq =
-            data.earthquake;
+        // 取消音
+        eewCancelSound.currentTime = 0;
+        eewCancelSound.play().catch(console.error);
 
-
-            if (!forecastPlayed) {
-
-        setTimeout(() => {
-
-            eewForecastSound.currentTime = 0;
-
-            eewForecastSound.play()
-                .catch(console.error);
-
-        }, 400);
-
-        forecastPlayed = true;
+        return;
     }
 
-        if (!eq) return;
+    const eewId = String(
+        data.issue?.eventId ?? data.id ?? ""
+    );
 
-       if (!warningPlayed) {
+    if (!eewId) return;
 
-    setTimeout(() => {
+    const isFirstReport =
+        lastEEWId !== eewId;
 
-        eewWarningSound.currentTime = 0;
-
-        eewWarningSound.play()
-            .catch(console.error);
-
-    }, 400);
-
-        warningPlayed = true;
+        // EEW警報の初回受信時だけタブを切り替える
+        if (isFirstReport) {
+            setTab(1);
         }
 
-        const hypo =
-            eq.hypocenter;
+    // Wolfxで予報音を再生済みか
+    const hadWolfxForecast =
+        lastWolfxForecastSoundEventId !== null &&
+        String(lastWolfxForecastSoundEventId) === eewId;
 
-        const lat = hypo?.latitude;
-        const lon = hypo?.longitude;
+    // 最終報を受信済みか
+    const isFinalReceived =
+        playedFinalEvents.has(eewId);
 
-        const isPLUM =
-            eq.condition === "仮定震源要素";
+    /* ============================
+       初報・続報音声
+    ============================ */
 
-        const hasIPFHypo =
-        !isPLUM &&
-        Number.isFinite(Number(lat)) &&
-        Number.isFinite(Number(lon)) &&
-        lat != null &&
-        lon != null &&
-        Number(lat) !== -200 &&
-        Number(lon) !== -200;
+    if (isFirstReport) {
 
-        if (hasIPFHypo) {
+        lastEEWId = eewId;
 
-        showIPFHypocenter(
-            lat,
-            lon,
-            eq.hypocenter.magnitude,
-            eq.hypocenter.depth
-        );
+        forecastPlayed = hadWolfxForecast;
+        warningPlayed = false;
+
+        // 最終報でも予報済みでもない場合
+        if (
+            !hadWolfxForecast &&
+            !isFinalReceived
+        ) {
+
+            firstEEWSound.currentTime = 0;
+
+            firstEEWSound.play()
+                .catch(console.error);
+        }
 
     } else {
 
-    const plumLat = Number(hypo?.latitude);
-    const plumLon = Number(hypo?.longitude);
+        // 最終報受信後は続報音を鳴らさない
+        if (!isFinalReceived) {
 
-    if (
-        hypo?.latitude != null &&
-        hypo?.longitude != null &&
-        Number.isFinite(plumLat) &&
-        Number.isFinite(plumLon)
-    ) {
+            not1stEEWSound.currentTime = 0;
 
-    showPLUMHypocenter(
-        plumLat,
-        plumLon
-    );
-
-}
+            not1stEEWSound.play()
+                .catch(console.error);
+        }
     }
 
+    /* ============================
+       震源・予報円の更新
+    ============================ */
 
-    const validLat = Number(lat);
-    const validLon = Number(lon);
+    stopEEW();
+
+    const eq = data.earthquake;
+
+    if (!eq) return;
+
+    /* ============================
+       警報音
+    ============================ */
 
     if (
-        hasIPFHypo &&
-        Number.isFinite(validLat) &&
-        Number.isFinite(validLon)
+        !warningPlayed &&
+        !isFinalReceived
     ) {
 
-    const originTimeString = eq.originTime;
+        warningPlayed = true;
+
+        setTimeout(() => {
+
+            // 遅延中に最終報を受信した場合も再生しない
+            if (playedFinalEvents.has(eewId)) {
+                return;
+            }
+
+            eewWarningSound.currentTime = 0;
+
+            eewWarningSound.play()
+                .catch(console.error);
+
+        }, hadWolfxForecast ? 0 : 400);
+    }
+
+    /* ============================
+       震源情報
+    ============================ */
+
+    const hypo = eq.hypocenter || {};
+
+    const lat = Number(hypo.latitude);
+    const lon = Number(hypo.longitude);
+
+    const hasValidCoordinates =
+        hypo.latitude != null &&
+        hypo.longitude != null &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lon) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lon >= -180 &&
+        lon <= 180 &&
+        lat !== -200 &&
+        lon !== -200;
+
+    const isPLUM =
+        eq.condition === "仮定震源要素";
+
+    if (!hasValidCoordinates) {
+
+        console.log(
+            "震源座標が取得できないため描画しません"
+        );
+
+        return;
+    }
+
+    // 初回受信したEEWのみ地図移動
+    moveMapOnFirstEEW(
+       eewId,
+        lat,
+        lon
+    );
+
+    /* ============================
+       IPF・PLUM
+    ============================ */
+
+    if (isPLUM) {
+
+        showPLUMHypocenter(lat, lon);
+
+        console.log("PLUM仮定震源");
+
+        return;
+    }
+
+    // IPF震源
+    showIPFHypocenter(
+        lat,
+        lon,
+        hypo.magnitude,
+        hypo.depth
+    );
+
+    /* ============================
+       発生時刻
+    ============================ */
 
     let parsedTime = NaN;
 
-        if (originTimeString) {
+    const originTimeString = eq.originTime;
 
-        const isoTime = originTimeString
+    if (typeof originTimeString === "string") {
+
+        const normalizedTime = originTimeString
+            .trim()
             .replace(/\//g, "-")
-            .replace(" ", "T") + "+09:00";
+            .replace(" ", "T");
+
+        const isoTime =
+            normalizedTime +
+            (/[zZ]$|[+-]\d{2}:\d{2}$/.test(normalizedTime)
+                ? ""
+                : "+09:00");
 
         parsedTime = Date.parse(isoTime);
     }
 
-    originTime = Number.isFinite(parsedTime)
-        ? parsedTime
-        : Date.now();
+    if (!Number.isFinite(parsedTime)) {
 
-        startWaveAnimation(
-            validLat,
-            validLon
-        );
+        console.log("発生時刻の解析失敗");
+
+        return;
+    }
+
+    originTime = parsedTime;
+
+    /* ============================
+       P波・S波
+    ============================ */
+
+    const elapsedSec =
+        (Date.now() - originTime) / 1000;
+
+    if (
+        elapsedSec >= 0 &&
+        elapsedSec <= 180
+    ) {
+
+        startWaveAnimation(lat, lon);
 
     } else {
 
         console.log(
-            "震源座標が取得できないため予報円を表示しません"
+            "予報円の描画対象時間外",
+            elapsedSec
         );
-
     }
-
 }
 
-function convertScale(scale) {
+/* ============================
+   Wolfx震度変換
+============================ */
 
-    switch (scale) {
+function convertWolfxScale(scale) {
 
-        case 10: return "1";
-        case 20: return "2";
-        case 30: return "3";
-        case 40: return "4";
-        case 45: return "5弱";
-        case 50: return "5強";
-        case 55: return "6弱";
-        case 60: return "6強";
-        case 70: return "7";
+    if (scale == null) return 0;
 
-        default:
-            return "-";
-    }
+    const value = String(scale)
+        .normalize("NFKC")
+        .replace(/^震度/, "")
+        .replace(/程度以上$/, "")
+        .replace(/程度$/, "")
+        .trim();
+
+    const scaleMap = {
+        "1": 10,
+        "2": 20,
+        "3": 30,
+        "4": 40,
+        "5弱": 45,
+        "5-": 45,
+        "5強": 50,
+        "5+": 50,
+        "6弱": 55,
+        "6-": 55,
+        "6強": 60,
+        "6+": 60,
+        "7": 70
+    };
+
+    return scaleMap[value] ?? 0;
 }
 
 function getIntensityColor(scale) {
@@ -1520,34 +2009,380 @@ function handleJMAQuake(data) {
 
 let wolfxWS = null;
 
+/* ============================
+   Wolfx EEW予報受信
+============================ */
+
+let lastWolfxReportKey = null;
+let wolfxReconnectTimer = null;
+
+// 最後に予報音を再生したイベントID
+let lastWolfxForecastSoundEventId = null;
+
+/* ============================
+   Wolfx最終報音声
+============================ */
+
+const playedFinalEvents = new Set();
+
+function checkWolfxFinal(data) {
+
+    if (data.isCancel === true) return;
+    if (data.isFinal !== true) return;
+
+    const eventId = String(data.EventID ?? "");
+
+    if (!eventId) return;
+
+    // 同じイベントで重複再生しない
+    if (playedFinalEvents.has(eventId)) return;
+
+    playedFinalEvents.add(eventId);
+
+    // 最終報受信時にEEWタブへ
+    setTab(1);
+
+    // 続報音を停止
+    not1stEEWSound.pause();
+    not1stEEWSound.currentTime = 0;
+
+    // 最終報音を再生
+    eewEndSound.currentTime = 0;
+
+    eewEndSound.play()
+        .catch(console.error);
+
+    console.log("EEW最終報", eventId);
+}
+
 function connectWolfx() {
 
     wolfxWS = new WebSocket(
         "wss://ws-api.wolfx.jp/jma_eew"
     );
 
+    wolfxWS.onopen = () => {
+
+        console.log("Wolfx接続成功");
+
+        if (wolfxReconnectTimer !== null) {
+            clearTimeout(wolfxReconnectTimer);
+            wolfxReconnectTimer = null;
+        }
+    };
+
     wolfxWS.onmessage = event => {
 
-        const data =
-            JSON.parse(
-                event.data
-            );
+        let data;
 
-        wolfxSerial =
-            data.Serial ?? 0;
+        try {
+            data = JSON.parse(event.data);
+        } catch (err) {
+            console.error("Wolfx JSON解析失敗", err);
+            return;
+        }
+
+        // heartbeat等は処理しない
+        if (data.type !== "jma_eew") {
+            return;
+        }
+
+        if (!data.EventID || data.Serial == null) {
+            return;
+        }
+
+        const reportKey =
+            `${data.EventID}_${data.Serial}_${data.isCancel}`;
+
+        // 同一報の重複を防止
+        if (lastWolfxReportKey === reportKey) {
+            return;
+        }
+
+        lastWolfxReportKey = reportKey;
+
+        wolfxSerial = Number(data.Serial) || 0;
 
         console.log(
-            `Wolfx ${wolfxSerial}報`
+            `Wolfx 第${wolfxSerial}報`,
+            data
         );
+
+        // Wolfx地域別予想震度の診断
+        console.log("===== Wolfx地域別震度診断 =====");
+
+        console.log(
+            "EventID:",
+            data.EventID
+        );
+
+        console.log(
+            "最大予想震度:",
+            data.MaxIntensity
+        );
+
+        console.log(
+            "WarnArea:",
+            data.WarnArea
+        );
+
+        console.log(
+            "WarnAreaは配列:",
+            Array.isArray(data.WarnArea)
+        );
+
+        if (Array.isArray(data.WarnArea)) {
+
+            console.table(
+                data.WarnArea.map(area => ({
+
+                    地域: area.Chiiki,
+
+                    上限震度: area.Shindo1,
+
+                    下限震度: area.Shindo2,
+
+                    変換都道府県:
+                        normalizeEEWPref(area.Chiiki),
+
+                    変換震度:
+                        convertWolfxScale(area.Shindo1)
+
+                }))
+            );
+        }
+
+        // ============================
+        // Wolfx最終報判定
+        // ============================
+
+        checkWolfxFinal(data);
+        // 警報はP2P側で処理
+        if (data.isWarn === true && data.isCancel !== true) {
+            return;
+        }
+
+/* ============================
+   Wolfx EEW取消処理
+============================ */
+
+if (data.isCancel === true) {
+
+    const cancelEventId = String(data.EventID ?? "");
+
+    // 現在表示中のイベント以外は無視
+    if (
+        !cancelEventId ||
+        currentEEWEventId !== cancelEventId
+    ) {
+        console.log(
+            "Wolfx 別イベントの取消を無視",
+            cancelEventId
+        );
+
+        return;
+    }
+
+    // P2P警報を受信済みならP2P側を優先
+    if (
+        lastEEWId !== null &&
+        String(lastEEWId) === cancelEventId
+    ) {
+        return;
+    }
+
+    // EEWタブへ切り替え
+    setTab(1);
+
+    // 取消表示
+    updateEEWInfo({
+        cancelled: true,
+        issue: {
+            eventId: cancelEventId
+        }
+    }, "forecast");
+
+    // 震源・予報円を削除
+    stopEEW();
+
+    // 取消音
+    eewCancelSound.currentTime = 0;
+    eewCancelSound.play().catch(console.error);
+
+    return;
+}
+
+// ここから通常のEEW予報データ処理
+        const magnitude = Number(data.Magnitude);
+        const depth = Number(data.Depth);
+
+        const lat = Number(data.Latitude);
+        const lon = Number(data.Longitude);
+
+        const maxScale =
+            convertWolfxScale(data.MaxIntensity);
+
+        const eewData = {
+
+            code: 556,
+            cancelled: false,
+
+            issue: {
+                eventId: data.EventID,
+                serial: String(data.Serial),
+                time: data.AnnouncedTime
+            },
+
+            earthquake: {
+
+                originTime: data.OriginTime,
+
+                hypocenter: {
+                    name: data.Hypocenter || "震源不明",
+
+                    latitude:
+                        Number.isFinite(lat) ? lat : null,
+
+                    longitude:
+                        Number.isFinite(lon) ? lon : null,
+
+                    magnitude:
+                        Number.isFinite(magnitude) && magnitude > 0
+                            ? magnitude
+                            : -1,
+
+                    depth:
+                        Number.isFinite(depth) && depth > 0
+                            ? depth
+                            : -1
+                }
+            },
+
+            maxScale,
+
+            areas: []
+        };
+
+        // 同じイベントのP2P警報を優先
+        if (
+            lastEEWId === null ||
+            String(lastEEWId) !== String(data.EventID)
+        ) {
+
+
+    // EEW予報の初報のみ自動でEEWタブへ
+    if (Number(data.Serial) === 1) {
+        setTab(1);
+    }
+
+    // ============================
+    // Wolfx予報 予想震度
+    // ============================
+
+    // Wolfxの地域別予想震度を変換
+    const forecastAreas =
+        convertWolfxWarnAreas(data.WarnArea);
+
+    // EEW予報の情報表示
+    updateEEWInfo(eewData, "forecast");
+
+    // 地域別予想震度が存在する場合のみ更新
+    if (forecastAreas.length > 0) {
+
+        updateEEWPrefIntensity(
+            forecastAreas
+        );
+
+        console.log(
+            "Wolfx予報 震度塗りつぶし更新",
+            forecastAreas
+        );
+
+    } else {
+
+        // 地域別データの有無を確認
+        if (Array.isArray(data.WarnArea)) {
+
+            // 正常に取得した地域一覧が空の場合
+            // または変換できる地域がない場合
+            updateEEWPrefIntensity([]);
+
+            console.log(
+                "Wolfx予報 有効な地域別震度なし",
+                data.WarnArea
+            );
+
+        } else {
+
+            // 地域データ自体が存在しない場合
+            // 直前の塗りつぶしを維持
+            console.warn(
+                "Wolfx WarnArea未取得",
+                data.WarnArea
+            );
+        }
+    }
+
+    // Wolfx予報の震源・P波・S波を描画
+    drawWolfxForecast(data);
+
+    // 同じ地震で予報音を繰り返さない
+    if (
+        !playedFinalEvents.has(String(data.EventID)) &&
+        String(lastWolfxForecastSoundEventId) !== String(data.EventID)
+    ) {
+
+        lastWolfxForecastSoundEventId = data.EventID;
+
+        // EEW予報音
+        eewForecastSound.currentTime = 0;
+
+        eewForecastSound.play()
+            .catch(console.error);
+
+        console.log(
+            "Wolfx EEW予報音再生",
+            data.EventID
+        );
+    }
+}
+
+        console.log("Wolfx EEW予報表示更新");
+    };
+
+    wolfxWS.onerror = event => {
+        console.error("Wolfx WebSocketエラー", event);
     };
 
     wolfxWS.onclose = () => {
 
-        setTimeout(
-            connectWolfx,
-            5000
-        );
+        console.log("Wolfx切断");
+
+        if (wolfxReconnectTimer !== null) return;
+
+        wolfxReconnectTimer = setTimeout(() => {
+
+            wolfxReconnectTimer = null;
+            connectWolfx();
+
+        }, 5000);
     };
+
+} // connectWolfx終了
+
+function convertScale(scale) {
+    switch (Number(scale)) {
+        case 10: return "1";
+        case 20: return "2";
+        case 30: return "3";
+        case 40: return "4";
+        case 45: return "5弱";
+        case 50: return "5強";
+        case 55: return "6弱";
+        case 60: return "6強";
+        case 70: return "7";
+        default: return "不明";
+    }
 }
 
 async function loadLatestEQInfo() {
@@ -1766,6 +2601,303 @@ async function loadLatestEQInfo() {
 
 }
 
+/* ============================
+   EEW表示状態管理
+============================ */
+
+let eewCancelTimer = null;
+
+// EEW自動終了タイマー
+let eewEndTimer = null;
+let currentEEWEventId = null;
+let eewTimerGeneration = 0;
+
+// 最終受信から180秒
+const EEW_END_DELAY = 180000;
+
+// 終了タイマーを解除
+function clearEEWEndTimer() {
+
+    eewTimerGeneration++;
+
+    if (eewEndTimer !== null) {
+        clearTimeout(eewEndTimer);
+        eewEndTimer = null;
+    }
+}
+
+// EEW終了タイマーを開始・更新
+function scheduleEEWEnd(eventId) {
+
+    if (eventId == null || eventId === "") {
+        console.warn("EEW終了管理: イベントIDなし");
+        return;
+    }
+
+    const id = String(eventId);
+
+    clearEEWEndTimer();
+
+    currentEEWEventId = id;
+
+    const generation = eewTimerGeneration;
+
+    eewEndTimer = setTimeout(() => {
+
+        if (
+            currentEEWEventId !== id ||
+            generation !== eewTimerGeneration
+        ) {
+            return;
+        }
+
+        eewEndTimer = null;
+
+        console.log("EEW表示時間終了", id);
+
+        stopEEW();
+        clearEEWPrefIntensity();
+        showEEWNone();
+
+        currentEEWEventId = null;
+
+        lastEEWId = null;
+        forecastPlayed = false;
+        warningPlayed = false;
+        lastWolfxForecastSoundEventId = null;
+
+    }, EEW_END_DELAY);
+}
+
+const EEW_SVG = {
+    none: "QW_UI/EEWNone_info.svg",
+    forecast: "QW_UI/EEW1_info.svg",
+    warning: "QW_UI/EEW2_info.svg",
+    cancel: "QW_UI/EEWCancel_info.svg"
+};
+
+
+// SVG表示切り替え
+function setEEWSVG(type) {
+
+    const image =
+        document.getElementById("eewInfoUI");
+
+    const overlay =
+        document.getElementById("EEWInfoOverlay");
+
+    const targetSVG =
+        EEW_SVG[type];
+
+    if (!targetSVG) return;
+
+    if (image.getAttribute("src") !== targetSVG) {
+        image.src = targetSVG;
+    }
+
+    // 予報・警報以外では文字情報を非表示
+    const showInfo =
+        type === "forecast" ||
+        type === "warning";
+
+    overlay.classList.toggle(
+        "eewHidden",
+        !showInfo
+    );
+}
+
+
+// EEW待機状態
+function showEEWNone() {
+
+    // 通常終了・取消タイマーを解除
+    clearEEWEndTimer();
+
+    // 待機状態ではアクティブなEEWを解除
+    currentEEWEventId = null;
+
+    if (eewCancelTimer !== null) {
+        clearTimeout(eewCancelTimer);
+        eewCancelTimer = null;
+    }
+
+    setEEWSVG("none");
+}
+
+
+// EEW取消表示
+function showEEWCancel() {
+
+    // 通常終了のタイマーを停止
+    clearEEWEndTimer();
+
+    currentEEWEventId = null;
+
+    // 前回の取消タイマーを解除
+    if (eewCancelTimer !== null) {
+        clearTimeout(eewCancelTimer);
+    }
+
+    setEEWSVG("cancel");
+
+    clearEEWPrefIntensity();
+
+    // 5秒後に待機画面へ
+    eewCancelTimer = setTimeout(() => {
+
+        eewCancelTimer = null;
+
+        showEEWNone();
+
+        // 次のイベントに備える
+        lastEEWId = null;
+        forecastPlayed = false;
+        warningPlayed = false;
+        lastWolfxForecastSoundEventId = null;
+
+    }, 5000);
+}
+
+/* ============================
+   EEW情報更新
+============================ */
+
+function updateEEWInfo(data, mode = "warning") {
+
+    // 取消情報
+    if (data.cancelled === true) {
+
+        showEEWCancel();
+
+        return;
+    }
+
+    // 新しいEEWを受信したら取消タイマーを解除
+    if (eewCancelTimer !== null) {
+
+        clearTimeout(eewCancelTimer);
+
+        eewCancelTimer = null;
+    }
+
+    // 有効なEEW情報がある場合だけ表示
+    if (!data.earthquake) return;
+
+    // 有効なEEW受信時に終了タイマーを更新
+    scheduleEEWEnd(
+        data.issue?.eventId
+    );
+
+    // 予報・警報のSVGを表示
+    setEEWSVG(
+        mode === "warning" ? "warning" : "forecast"
+    );
+
+    const setText = (id, value) => {
+        document.getElementById(id).textContent =
+            value == null || value === ""
+                ? "-"
+                : String(value);
+    };
+
+    // 報数
+    setText(
+        "EEWInfoSerial",
+        data.issue?.serial
+    );
+
+    const eq = data.earthquake;
+    if (!eq) return;
+
+    const hypo = eq.hypocenter || {};
+
+    // 震央地名
+    setText(
+        "EEWInfoHypocenter",
+        hypo.name || "震源不明"
+    );
+
+    // 発生時刻
+    const time = eq.originTime
+        ? eq.originTime.slice(11, 16)
+        : "-";
+
+    setText("EEWInfoTime", time);
+
+    // マグニチュード
+    setText(
+        "EEWInfoMagnitude",
+        hypo.magnitude != null &&
+        Number(hypo.magnitude) >= 0
+            ? hypo.magnitude
+            : "-"
+    );
+
+    // 深さ
+    setText(
+        "EEWInfoDepth",
+        hypo.depth != null &&
+        Number(hypo.depth) >= 0
+            ? `${hypo.depth}km`
+            : "-"
+    );
+
+    // 予想最大震度
+    const areas = Array.isArray(data.areas)
+        ? data.areas
+        : [];
+
+    const scales = areas
+        .map(area => Number(area.scaleTo))
+        .filter(scale =>
+            Number.isFinite(scale) &&
+            scale > 0 &&
+            scale <= 70
+        );
+
+    // Wolfxの最大予測震度を優先
+const wolfxScale = Number(data.maxScale);
+
+    const maxScale =
+        data.maxScale != null &&
+        Number.isFinite(wolfxScale) &&
+        wolfxScale > 0 &&
+        wolfxScale <= 70
+            ? wolfxScale
+            : scales.length
+                ? Math.max(...scales)
+                : 0;
+
+
+    const intensity =
+        maxScale > 0
+            ? convertScale(maxScale)
+            : "-";
+
+    // 予想最大震度の表示
+    const intensityElement =
+        document.getElementById("EEWInfoIntensity");
+
+    setIntensityDisplay(
+        intensityElement,
+        intensity
+    );
+
+    // 震度に応じた背景色
+    intensityElement.style.backgroundColor =
+        getEQInfoIntensityColor(intensity);
+
+    // 明るい背景では黒文字
+    const darkTextScales = [
+        "2", "3", "4", "5弱", "5強"
+    ];
+
+    intensityElement.style.color =
+        darkTextScales.includes(String(intensity))
+            ? "#000000"
+            : "#ffffff";
+}
+
 </script>
 
 <div id="status">
@@ -1955,9 +3087,35 @@ const kyoshinCtx =
 </div>
 
 <div id="eewPage" style="display:none;">
-    <div style="color:white;">
-        EEWページ：未実装です
+
+    <img
+        src="QW_UI/EEWNone_info.svg"
+        id="eewInfoUI"
+        alt="EEW"
+    >
+
+    <div id="EEWInfoOverlay" class="eewHidden">
+
+        <!-- 報数 -->
+        <div id="EEWInfoSerial">-</div>
+
+        <!-- 予想最大震度 -->
+        <div id="EEWInfoIntensity">-</div>
+
+        <!-- 震央地名 -->
+        <div id="EEWInfoHypocenter">情報待機中</div>
+
+        <!-- 発生時刻 -->
+        <div id="EEWInfoTime">--:--</div>
+
+        <!-- マグニチュード -->
+        <div id="EEWInfoMagnitude">-</div>
+
+        <!-- 深さ -->
+        <div id="EEWInfoDepth">-</div>
+
     </div>
+
 </div>
 
 <div id="tsunamiPage" style="display:none;">
@@ -1979,10 +3137,6 @@ const kyoshinCtx =
 
 <script>
 
-loadLatestEQInfo();
-connectP2P();
-connectWolfx();
-
 map.createPane("taiwanPane");
 map.getPane("taiwanPane").style.zIndex = 50;
 
@@ -1991,12 +3145,21 @@ map.getPane("prefPane").style.zIndex = 60;
 
 let latestEQPoints = null;
 
+// 現在表示しているタブ
+let currentTab = 0;
+
 
 function updatePrefIntensity(points) {
 
     if (!Array.isArray(points)) return;
 
     latestEQPoints = points;
+
+    // EEW表示中は通常の地震情報で上書きしない
+    if (isEEWIntensityVisible()) {
+        return;
+    }
+
 
     const prefMax = new Map();
     const municipalityMax = new Map();
@@ -2173,6 +3336,278 @@ function updatePrefIntensity(points) {
 
 }
 
+/* ============================
+   EEW予想震度 塗りつぶし
+============================ */
+
+// EEW表示中の予想震度
+let activeEEWPrefMax = null;
+
+/* ============================
+   EEW地域名補正辞書
+============================ */
+
+const eewRegionPrefMap = {
+
+    // 北海道
+    "宗谷": "北海道",
+    "上川": "北海道",
+    "留萌": "北海道",
+    "石狩": "北海道",
+    "空知": "北海道",
+    "後志": "北海道",
+    "網走": "北海道",
+    "北見": "北海道",
+    "紋別": "北海道",
+    "根室": "北海道",
+    "釧路": "北海道",
+    "十勝": "北海道",
+    "胆振": "北海道",
+    "日高": "北海道",
+    "渡島": "北海道",
+    "檜山": "北海道",
+
+    // 東京都
+    "伊豆諸島": "東京都",
+    "小笠原": "東京都",
+
+    // 鹿児島県
+    "薩摩": "鹿児島県",
+    "大隅": "鹿児島県",
+    "種子島": "鹿児島県",
+    "屋久島": "鹿児島県",
+    "トカラ": "鹿児島県",
+    "奄美": "鹿児島県",
+
+    // 沖縄県
+    "沖縄本島": "沖縄県",
+    "宮古島": "沖縄県",
+    "八重山": "沖縄県"
+};
+
+/* ============================
+   EEW府県予報区名の正規化
+============================ */
+
+function normalizeEEWPref(name) {
+
+    if (name == null) return null;
+
+    const value = String(name)
+        .normalize("NFKC")
+        .replace(/\s+/g, "")
+        .trim();
+
+    if (!value) return null;
+
+    const prefectures = [
+        ...new Set(Object.values(prefNameMap))
+    ];
+
+    // 長い都道府県名から照合
+    prefectures.sort(
+        (a, b) => b.length - a.length
+    );
+
+    // ① 正式名称で照合
+    for (const pref of prefectures) {
+
+        if (
+            value === pref ||
+            value.startsWith(pref)
+        ) {
+            return pref;
+        }
+    }
+
+    // ② 特殊な表記への対応
+    if (value.startsWith("北海道")) {
+        return "北海道";
+    }
+
+    if (value.startsWith("東京")) {
+        return "東京都";
+    }
+
+    // ③ 都道府県の省略表記に対応
+    for (const pref of prefectures) {
+
+        const shortName =
+            pref.replace(/[都府県]$/, "");
+
+        if (
+            value === shortName ||
+            value.startsWith(shortName)
+        ) {
+            return pref;
+        }
+    }
+
+    // 地域名補正辞書で検索
+    for (const [region, pref] of
+        Object.entries(eewRegionPrefMap)) {
+
+        if (value.startsWith(region)) {
+            return pref;
+        }
+    }
+
+    // 変換できない地域は推測しない
+    console.warn(
+        "EEW府県予報区を変換できません:",
+        value
+    );
+
+    return null;
+}
+
+// 都道府県ポリゴンにEEW予想震度を反映
+function applyEEWPrefIntensity() {
+
+    if (!prefLayer || !activeEEWPrefMax) {
+        return;
+    }
+
+    prefLayer.eachLayer(layer => {
+
+        const name =
+            layer.feature?.properties?.name;
+
+        const pref =
+            prefNameMap[name] || name;
+
+        const scale =
+            activeEEWPrefMax.get(pref) || 0;
+
+        layer.setStyle({
+
+            fillColor: getIntensityColor(scale),
+
+            fillOpacity: scale > 0 ? 0.85 : 1
+
+        });
+
+    });
+}
+
+/* ============================
+   Wolfx地域別予想震度変換
+============================ */
+
+function convertWolfxWarnAreas(warnAreas) {
+
+    if (!Array.isArray(warnAreas)) {
+        return [];
+    }
+
+    const prefMax = new Map();
+
+    for (const area of warnAreas) {
+
+        if (!area) continue;
+
+        const pref =
+            normalizeEEWPref(area.Chiiki);
+
+        const scale =
+            convertWolfxScale(area.Shindo1);
+
+        if (
+            !pref ||
+            !Number.isFinite(scale) ||
+            scale <= 0
+        ) {
+            continue;
+        }
+
+        // 同じ都道府県では最大値を使用
+        prefMax.set(
+            pref,
+            Math.max(
+                prefMax.get(pref) || 0,
+                scale
+            )
+        );
+    }
+
+    return [...prefMax].map(
+        ([pref, scaleTo]) => ({
+            pref,
+            scaleTo
+        })
+    );
+}
+
+// EEW受信データから予想震度を計算
+function updateEEWPrefIntensity(areas) {
+
+    if (!Array.isArray(areas)) {
+        return;
+    }
+
+    const prefMax = new Map();
+
+    for (const area of areas) {
+
+        const pref =
+            normalizeEEWPref(area.pref);
+
+        const scale =
+            Number(area.scaleTo);
+
+        if (
+            !pref ||
+            !Number.isFinite(scale) ||
+            scale <= 0
+        ) {
+            continue;
+        }
+
+        // 99は「程度以上」の特殊値なので
+        // この表示では震度7相当に丸める
+        const normalizedScale =
+            scale === 99 ? 70 : scale;
+
+        prefMax.set(
+            pref,
+            Math.max(
+                prefMax.get(pref) || 0,
+                normalizedScale
+            )
+        );
+    }
+
+    activeEEWPrefMax = prefMax;
+
+    // EEWタブを表示している場合だけ反映
+    if (isEEWIntensityVisible()) {
+
+        updatePolygonVisibility();
+
+        applyEEWPrefIntensity();
+
+    }
+
+    console.log(
+        "EEW都道府県予想震度",
+        Object.fromEntries(prefMax)
+    );
+}
+
+// EEW終了時に通常表示へ戻す
+function clearEEWPrefIntensity() {
+
+    // EEW予想震度を削除
+    activeEEWPrefMax = null;
+
+    // 現在のタブに従って再描画
+    refreshIntensityForTab();
+
+    console.log(
+        "EEW予想震度塗りつぶし解除"
+    );
+}
+
 function testIntensityFill() {
 
     const pref =
@@ -2299,9 +3734,8 @@ fetch("pref.geojson")
 
         console.log("都道府県ポリゴン読み込み成功");
 
-        if (latestEQPoints) {
-        updatePrefIntensity(latestEQPoints);
-    }
+        // 現在のタブに合わせて震度分布を再描画
+        refreshIntensityForTab();
 
     })
     .catch(console.error);
@@ -2390,7 +3824,9 @@ function loadMunicipality() {
 function updatePolygonVisibility() {
 
     const zoom = map.getZoom();
-    const showMunicipality = zoom >= MUNICIPALITY_ZOOM;
+    const showMunicipality =
+        zoom >= MUNICIPALITY_ZOOM &&
+        !isEEWIntensityVisible();
 
     if (showMunicipality && !municipalityLayer) {
         loadMunicipality();
@@ -2686,6 +4122,15 @@ function syncQuakeInfo() {
 
     quakeInfo.style.height =
         "auto";
+
+    // EEWのSVGも同じサイズにする
+    const eewInfo =
+        document.getElementById("eewInfoUI");
+
+    if (eewInfo) {
+        eewInfo.style.width = `${width}px`;
+        eewInfo.style.height = "auto";
+    }
 }
 
 function syncTabBar() {
@@ -2737,28 +4182,26 @@ function alignBaseUI() {
 function alignQuakeInfo() {
 
     const baseUI =
-        document.getElementById(
-            "baseUI"
-        );
+        document.getElementById("baseUI");
 
     const container =
-        document.getElementById(
-            "EQInfoContainer"
-        );
-
-    const quakeInfo =
-        document.getElementById(
-            "quakeInfoUI"
-        );
+        document.getElementById("EQInfoContainer");
 
     const marginTop =
         baseUI.offsetHeight * 0.18;
+
+    // 非表示のSVGではなくbaseUIから計算
+    const contentWidth =
+        baseUI.offsetWidth * 0.89;
+
+    container.style.width =
+        `${contentWidth}px`;
 
     container.style.top =
         `${marginTop}px`;
 
     container.style.right =
-        `${(baseUI.offsetWidth - quakeInfo.offsetWidth) / 2}px`;
+        `${(baseUI.offsetWidth - contentWidth) / 2}px`;
 }
 
 function resizeIntensityNumber() {
@@ -2784,46 +4227,136 @@ function resizeIntensityNumber() {
 
 function resizeText() {
 
-    const quakeInfo =
-        document.getElementById("quakeInfoUI");
+    const baseUI =
+    document.getElementById("baseUI");
+
+    // 非表示のSVGに依存しない
+    const width =
+        baseUI.offsetWidth * 0.89;
 
     const scale =
-        quakeInfo.offsetWidth / 299;
+        width / 299;
 
     if (!Number.isFinite(scale) || scale <= 0) {
         return;
     }
 
-    document.getElementById(
-        "EQInfoHypocenter"
-    ).style.fontSize =
-        `${10 * scale}px`;
+        document.getElementById(
+            "EQInfoHypocenter"
+        ).style.fontSize =
+            `${10 * scale}px`;
 
-    document.getElementById(
-        "EQInfoMagnitude"
-    ).style.fontSize =
-        `${30 * scale}px`;
+        document.getElementById(
+            "EQInfoMagnitude"
+        ).style.fontSize =
+            `${30 * scale}px`;
 
-    document.getElementById(
-        "EQInfoDepth"
-    ).style.fontSize =
-        `${25 * scale}px`;
+        document.getElementById(
+            "EQInfoDepth"
+        ).style.fontSize =
+            `${25 * scale}px`;
 
-    document.getElementById(
-        "EQInfoTime"
-    ).style.fontSize =
-        `${20 * scale}px`;
+        document.getElementById(
+            "EQInfoTime"
+        ).style.fontSize =
+            `${20 * scale}px`;
 
-    // 履歴
-    const history =
-        document.getElementById("EQHistory");
+        // 履歴
+        const history =
+            document.getElementById("EQHistory");
 
-    if (history) {
-        history.style.fontSize =
-            `${13 * scale}px`;
+        if (history) {
+            history.style.fontSize =
+                `${13 * scale}px`;
+        }
+
+        resizeIntensityNumber();
+
+        // EEW情報の文字サイズ調整
+        const eewInfo =
+            document.getElementById("eewInfoUI");
+
+        const eewOverlay =
+            document.getElementById("EEWInfoOverlay");
+
+        if (eewInfo && eewOverlay) {
+
+        const eewScale =
+            eewInfo.getBoundingClientRect().width / 450;
+
+        if (eewScale > 0) {
+
+            eewOverlay.style.fontSize =
+                `${14 * eewScale}px`;
+
+            const serial =
+                document.getElementById("EEWInfoSerial");
+
+            serial.style.fontSize =
+                `${30 * eewScale}px`;
+        }
     }
 
-    resizeIntensityNumber();
+}
+
+// EEW予想震度を表示する条件
+function isEEWIntensityVisible() {
+
+    return (
+        currentTab === 1 &&
+        activeEEWPrefMax !== null
+    );
+}
+
+/* ============================
+   タブ別 震度分布切り替え
+============================ */
+
+function refreshIntensityForTab() {
+
+    updatePolygonVisibility();
+
+    // EEWタブで予想震度を表示
+    if (isEEWIntensityVisible()) {
+
+        applyEEWPrefIntensity();
+
+        return;
+    }
+
+    // 通常の地震情報に戻す
+    if (latestEQPoints) {
+
+        updatePrefIntensity(latestEQPoints);
+
+        return;
+    }
+
+    // 都道府県を初期化
+    if (prefLayer) {
+
+        prefLayer.eachLayer(layer => {
+
+            layer.setStyle({
+                fillColor: "#202020",
+                fillOpacity: 1
+            });
+
+        });
+    }
+
+    // 市区町村も初期化
+    if (municipalityLayer) {
+
+        municipalityLayer.eachLayer(layer => {
+
+            layer.setStyle({
+                fillColor: "#202020",
+                fillOpacity: 1
+            });
+
+        });
+    }
 }
 
 function setTab(index) {
@@ -2875,6 +4408,13 @@ function setTab(index) {
         `${tabRect.left +
         tabRect.width *
         positions[index]}px`;
+    
+    // 現在のタブを保存
+    currentTab = index;
+
+    // タブに合わせて震度分布を切り替える
+    refreshIntensityForTab();
+
     }
 
 function alignTabBar() {
@@ -2982,7 +4522,9 @@ window.addEventListener(
 window.addEventListener("load", () => {
 
     resizeUI();
-    setTab(0);
+
+    // 既にEEWタブへ切り替わっている場合は維持
+    setTab(currentTab);
 
 });
 
@@ -3046,6 +4588,16 @@ function animateKyoshin() {
     );
 
 }
+
+/* ============================
+   QuakeWide通信初期化
+============================ */
+
+loadLatestEQInfo();
+
+connectP2P();
+
+connectWolfx();
 
 </script>
 
