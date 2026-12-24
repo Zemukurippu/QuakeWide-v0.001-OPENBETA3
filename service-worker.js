@@ -5,7 +5,13 @@ const urlsToCache = [
   './manifest.json',
   './municipality.geojson',
   './pref.geojson',
-  './taiwan-country.topo.json'
+  './taiwan-country.topo.json',
+  './SecureLock_v2.js',
+  "./style.css",
+  "./Terms_of_Use_and_Privacy_Policy/Terms_of_Use_and_Privacy_Policy.html",
+  "./Thanks/Thanks.html",
+  "./QW_UI/",
+  "./sounds/",
 ];
 
 // インストール
