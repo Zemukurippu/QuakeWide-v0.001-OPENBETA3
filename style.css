@@ -505,3 +505,197 @@ body {
 
     font-family: Arial, sans-serif;
 }
+/* ============================
+   SecureLock 設定
+============================ */
+
+.SecureLockSetting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+
+    padding: 12px;
+    margin: 12px 0;
+
+    background: rgba(30, 30, 40, 0.9);
+    border: 1px solid #555;
+    border-radius: 10px;
+
+    color: white;
+}
+
+.SecureLockText {
+    flex: 1;
+    min-width: 0;
+}
+
+.SecureLockTitle {
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.SecureLockDescription {
+    margin-top: 5px;
+    font-size: 11px;
+    color: #bbb;
+    line-height: 1.5;
+}
+
+/* トグル */
+
+.SecureLockSwitch {
+    position: relative;
+    display: inline-block;
+    width: 46px;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.SecureLock input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.SecureLockSlider {
+    position: absolute;
+    inset: 0;
+
+    background: #555;
+    border-radius: 26px;
+
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.SecureLockSlider::before {
+    content: "";
+    position: absolute;
+
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    top: 3px;
+
+    background: white;
+    border-radius: 50%;
+
+    transition: transform 0.2s;
+}
+
+.SecureLockSwitch input:checked + .SecureLockSlider {
+    background: #22c55e;
+}
+
+.SecureLockSwitch input:checked + .SecureLockSlider::before {
+    transform: translateX(20px);
+}
+
+.SecureLockSwitch input:focus-visible + .SecureLockSlider {
+    outline: 2px solid white;
+    outline-offset: 3px;
+}
+
+/* ============================
+   揺れの検知 設定
+============================ */
+
+.shakeDetectionSetting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+
+    padding: 12px;
+    margin: 12px 0;
+
+    background: rgba(30, 30, 40, 0.9);
+    border: 1px solid #555;
+    border-radius: 10px;
+
+    color: white;
+}
+
+.shakeDetectionText {
+    flex: 1;
+    min-width: 0;
+}
+
+.shakeDetectionTitle {
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.experimentalBadge {
+    display: inline-block;
+    padding: 2px 5px;
+    margin-left: 5px;
+
+    font-size: 10px;
+    color: #111;
+    background: #ffcc00;
+    border-radius: 4px;
+}
+
+.shakeDetectionDescription {
+    margin-top: 5px;
+    font-size: 11px;
+    color: #bbb;
+    line-height: 1.5;
+}
+
+/* トグル */
+
+.shakeSwitch {
+    position: relative;
+    display: inline-block;
+    width: 46px;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.shakeSwitch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.shakeSlider {
+    position: absolute;
+    inset: 0;
+
+    background: #555;
+    border-radius: 26px;
+
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.shakeSlider::before {
+    content: "";
+    position: absolute;
+
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    top: 3px;
+
+    background: white;
+    border-radius: 50%;
+
+    transition: transform 0.2s;
+}
+
+.shakeSwitch input:checked + .shakeSlider {
+    background: #22c55e;
+}
+
+.shakeSwitch input:checked + .shakeSlider::before {
+    transform: translateX(20px);
+}
+
+.shakeSwitch input:focus-visible + .shakeSlider {
+    outline: 2px solid white;
+    outline-offset: 3px;
+}
