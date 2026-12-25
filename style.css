@@ -699,3 +699,377 @@ body {
     outline: 2px solid white;
     outline-offset: 3px;
 }
+
+/* その他 */
+.Other {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+
+    padding: 12px;
+    margin: 12px 0;
+
+    background: rgba(30, 30, 40, 0.9);
+    border: 1px solid #555;
+    border-radius: 10px;
+
+    color: white;
+}
+
+.OtherText {
+    flex: 1;
+    min-width: 0;
+}
+
+.OtherTitle {
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.OtherDescription {
+    margin-top: 5px;
+    font-size: 11px;
+    color: #bbb;
+    line-height: 1.5;
+}
+
+/* ============================
+   揺れの検知 詳細設定パネル
+============================ */
+
+.kyoshinSettingsContainer {
+    width: 100%;
+    box-sizing: border-box;
+
+    margin-top: 16px;
+    padding: 12px;
+
+    background: #22222c;
+    border: 1px solid #555;
+    border-radius: 12px;
+
+    color: #ffffff;
+}
+
+/* 詳細設定ボタン */
+
+#kyoshinSettingsButton {
+    display: block;
+
+    width: 100%;
+    padding: 12px 16px;
+
+    background: #353545;
+    color: #ffffff;
+
+    border: 1px solid #666;
+    border-radius: 8px;
+
+    font-size: 15px;
+    font-weight: bold;
+
+    cursor: pointer;
+}
+
+/* 設定パネル本体 */
+
+#kyoshinSettingsPanel {
+    box-sizing: border-box;
+
+    width: 100%;
+
+    max-height: 420px;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    margin-top: 12px;
+    padding: 16px;
+
+    background: #1b1b25;
+
+    border: 1px solid #444;
+    border-radius: 10px;
+
+    color: #ffffff;
+
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* 見出し */
+
+#kyoshinSettingsPanel h3 {
+    margin: 0 0 18px;
+
+    font-size: 20px;
+    color: #ffffff;
+}
+
+#kyoshinSettingsPanel h4 {
+    margin: 24px 0 14px;
+
+    padding-bottom: 8px;
+
+    font-size: 16px;
+    color: #a5b4fc;
+
+    border-bottom: 1px solid #444;
+}
+
+/* 各設定項目 */
+
+#kyoshinSettingsPanel label {
+    display: flex;
+
+    justify-content: space-between;
+    align-items: center;
+
+    gap: 16px;
+
+    margin-bottom: 12px;
+    padding: 10px 12px;
+
+    background: #292936;
+    border-radius: 8px;
+
+    color: #ffffff;
+    font-size: 14px;
+    line-height: 1.5;
+
+    flex-wrap: wrap;
+}
+
+/* 数値入力 */
+
+#kyoshinSettingsPanel input[type="number"] {
+    width: 90px;
+    min-width: 90px;
+
+    box-sizing: border-box;
+
+    padding: 8px;
+
+    background: #15151d;
+    color: #ffffff;
+
+    border: 1px solid #666;
+    border-radius: 6px;
+
+    font-size: 14px;
+}
+
+/* 入力欄フォーカス */
+
+#kyoshinSettingsPanel input:focus {
+    outline: 2px solid #818cf8;
+    border-color: #818cf8;
+}
+
+/* 保存・リセットボタン */
+
+.kyoshinSettingsActions {
+    display: flex;
+    gap: 10px;
+
+    margin-top: 24px;
+
+    flex-wrap: wrap;
+}
+
+.kyoshinSettingsActions button {
+    flex: 1;
+    min-width: 120px;
+
+    padding: 12px;
+
+    border: none;
+    border-radius: 8px;
+
+    background: #6366f1;
+    color: #ffffff;
+
+    font-size: 14px;
+    font-weight: bold;
+
+    cursor: pointer;
+}
+
+.kyoshinSettingsActions button:hover {
+    background: #4f46e5;
+}
+
+/* スクロールバー */
+
+#kyoshinSettingsPanel::-webkit-scrollbar {
+    width: 8px;
+}
+
+#kyoshinSettingsPanel::-webkit-scrollbar-track {
+    background: #15151d;
+    border-radius: 8px;
+}
+
+#kyoshinSettingsPanel::-webkit-scrollbar-thumb {
+    background: #6366f1;
+    border-radius: 8px;
+}
+
+/* 狭い画面 */
+
+@media (max-width: 600px) {
+
+    #kyoshinSettingsPanel {
+        padding: 10px;
+        max-height: 350px;
+    }
+
+    #kyoshinSettingsPanel label {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    #kyoshinSettingsPanel input[type="number"] {
+        width: 100%;
+    }
+}
+
+/* 設定パネルのスクロール領域 */
+
+#kyoshinSettingsPanel {
+    position: relative;
+    touch-action: pan-y;
+}
+
+/* 詳細設定パネルの高さを画面に合わせる */
+
+#kyoshinSettingsPanel {
+    max-height: min(420px, 45vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* ============================
+   揺れの検知 詳細設定 修正
+============================ */
+
+.kyoshinSettingsContainer {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+#kyoshinSettingsPanel {
+    width: 100%;
+    max-width: 100%;
+
+    max-height: 350px;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    box-sizing: border-box;
+
+    overscroll-behavior: contain;
+}
+
+/* ============================
+   その他タブ レイアウト修正
+============================ */
+
+#otherPage {
+    position: relative;
+
+    width: 100%;
+    min-width: 0;
+
+    height: auto;
+    max-height: calc(100vh - 120px);
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    box-sizing: border-box;
+
+    padding: 8px;
+    padding-bottom: 20px;
+
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* 設定カード */
+
+#otherPage .SecureLockSetting,
+#otherPage .shakeDetectionSetting,
+#otherPage .kyoshinSettingsContainer {
+
+    width: 100%;
+    min-width: 0;
+
+    box-sizing: border-box;
+}
+
+/* 説明文 */
+
+#otherPage .SecureLockDescription,
+#otherPage .shakeDetectionDescription {
+
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+/* 詳細設定 */
+
+#otherPage #kyoshinSettingsPanel {
+
+    width: 100%;
+    max-width: 100%;
+
+    max-height: min(420px, 45vh);
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    box-sizing: border-box;
+}
+
+/* ============================
+   小さい画面への対応
+============================ */
+
+@media (max-width: 600px) {
+
+    #otherPage {
+        padding: 5px;
+    }
+
+    #otherPage .SecureLockSetting,
+    #otherPage .shakeDetectionSetting {
+
+        gap: 8px;
+        padding: 8px;
+    }
+
+    #otherPage .SecureLockTitle,
+    #otherPage .shakeDetectionTitle {
+
+        font-size: 13px;
+    }
+
+    #otherPage .SecureLockDescription,
+    #otherPage .shakeDetectionDescription {
+
+        font-size: 10px;
+    }
+
+    #otherPage .kyoshinSettingsContainer {
+        padding: 8px;
+    }
+
+    #otherPage #kyoshinSettingsPanel {
+        padding: 10px;
+    }
+}
