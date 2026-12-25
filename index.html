@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>QuakeWide v0.001_OPENBETA_6</title>
+<title>QuakeWide v0.001_OPENBETA_7</title>
 
 <link rel="stylesheet"
       href="./style.css">
@@ -69,6 +69,82 @@ let sWaveCircle = null;
 
 let kyoshinPWaveCircle = null;
 
+/* ============================
+   独立予報円 表示色
+============================ */
+
+const KYOSHIN_WAVE_COLORS = {
+    blue: "#8080ff",
+    green: "#00ff00"
+};
+
+// 現在の独立予報円の色
+let kyoshinWaveDisplayColor =
+    KYOSHIN_WAVE_COLORS.green;
+
+// 点滅開始時刻
+let kyoshinWaveBlinkStartTime = Date.now();
+
+// 独立予報円専用の点滅
+function getKyoshinWaveBlinkOpacity() {
+
+    const elapsed =
+        Date.now() - kyoshinWaveBlinkStartTime;
+
+    const phase =
+        Math.floor(elapsed / 500);
+
+    return phase % 2 === 0 ? 0.8 : 0.3;
+}
+
+let kyoshinSWaveCircle = null;
+
+    function drawKyoshinSWave(lat, lon, radiusKm) {
+
+        if (!kyoshinSWaveCircle) {
+
+            kyoshinSWaveCircle = L.circle(
+                [lat, lon],
+                {
+                    pane: "wavePane",
+                    radius: 0,
+
+                    color: kyoshinWaveDisplayColor,
+                    weight: 3,
+
+                    // S波は実線
+                    dashArray: null,
+
+                    opacity: 0.8,
+                    fill: false,
+
+                    interactive: false
+                }
+            ).addTo(map);
+        }
+
+        kyoshinSWaveCircle.setLatLng([lat, lon]);
+
+        kyoshinSWaveCircle.setRadius(
+            radiusKm * 1000
+        );
+
+        kyoshinSWaveCircle.setStyle({
+            color: kyoshinWaveDisplayColor,
+            opacity: getKyoshinWaveBlinkOpacity()
+        });
+    }
+
+    function clearKyoshinSWave() {
+
+        if (kyoshinSWaveCircle) {
+
+            map.removeLayer(kyoshinSWaveCircle);
+
+            kyoshinSWaveCircle = null;
+        }
+    }
+
 let previousKyoshinLevels = null;
 
 let kyoshinPWaveEventId = null;
@@ -85,15 +161,20 @@ function drawKyoshinPWave(lat, lon, radiusKm) {
                 pane: "wavePane",
                 radius: 0,
 
-                color: "#00ff00",
+                color: kyoshinWaveDisplayColor,
                 weight: 3,
+
+                // P波は破線
+                dashArray: "10 8",
 
                 opacity: 0.8,
                 fill: false,
 
                 interactive: false
             }
+        
         ).addTo(map);
+    
     }
 
     kyoshinPWaveCircle.setLatLng([lat, lon]);
@@ -102,9 +183,9 @@ function drawKyoshinPWave(lat, lon, radiusKm) {
         radiusKm * 1000
     );
 
-    // 異常検出表示と同じ透明度
     kyoshinPWaveCircle.setStyle({
-        opacity: getKyoshinBlinkOpacity()
+        color: kyoshinWaveDisplayColor,
+        opacity: getKyoshinWaveBlinkOpacity()
     });
 }
 
@@ -3164,7 +3245,8 @@ const kyoshinCtx =
             </div>
         
             <div class="SecureLockDescription">
-                QuakeWideの独自保護システム「SecureLock v2」によって、異常な情報のフィルターなどの追加の保護を得られます。
+                QuakeWideの独自保護システム「SecureLock v2」によって、<br>
+                異常な情報のフィルターなどの追加の保護を得られます。
             </div>
         </div>
 
@@ -3188,7 +3270,7 @@ const kyoshinCtx =
             </div>
         
             <div class="shakeDetectionDescription">
-                強震モニタから揺れの異常を検出し、
+                強震モニタから揺れの異常を検出し、<br>
                 推定震源やP波を表示します。
             </div>
         </div>
@@ -3201,16 +3283,238 @@ const kyoshinCtx =
         >
         <span class="shakeSlider"></span>
     </label>
+</div>
+
+<!-- 揺れの検知 詳細設定 -->
+
+<div class="kyoshinSettingsContainer">
+
+    <button
+        type="button"
+        id="kyoshinSettingsButton"
+        onclick="toggleKyoshinSettings()"
+    >
+        ⚙ 揺れの検知 詳細設定
+    </button>
+
+    <div
+        id="kyoshinSettingsPanel"
+        style="display:none;"
+    >
+
+        <h3>揺れの検知 詳細設定</h3>
+
+        <h4>記録保持時間</h4>
+
+        <label>
+            青色検出の記録時間（秒）
+            <input
+                type="number"
+                id="settingBlueTimeout"
+                min="1"
+                max="300"
+            >
+        </label>
+
+        <label>
+            緑色検出の記録時間（秒）
+            <input
+                type="number"
+                id="settingGreenTimeout"
+                min="1"
+                max="300"
+            >
+        </label>
+
+        <h4>震源推定</h4>
+
+        <label>
+            青色の必要観測点数
+            <input
+                type="number"
+                id="settingBlueStations"
+                min="1"
+                max="100"
+            >
+        </label>
+
+        <label>
+            緑色の必要観測点数
+            <input
+                type="number"
+                id="settingGreenStations"
+                min="1"
+                max="100"
+            >
+        </label>
+
+        <h4>青色検出条件</h4>
+
+        <label>
+            最低レベル
+            <input
+                type="number"
+                id="settingBlueMinLevel"
+                min="0"
+                max="25"
+            >
+        </label>
+
+        <label>
+            最低上昇量
+            <input
+                type="number"
+                id="settingBlueMinChange"
+                min="1"
+                max="25"
+            >
+        </label>
+
+        <h4>緑色検出条件</h4>
+
+        <label>
+            最低レベル
+            <input
+                type="number"
+                id="settingGreenMinLevel"
+                min="0"
+                max="25"
+            >
+        </label>
+
+        <label>
+            最低上昇量
+            <input
+                type="number"
+                id="settingGreenMinChange"
+                min="1"
+                max="25"
+            >
+        </label>
+
+        <label>
+            仮候補保持時間（ms）
+            <input
+                type="number"
+                id="settingPendingTimeout"
+                min="1000"
+                max="30000"
+                step="1000"
+            >
+        </label>
+
+        <label>
+            周辺観測点の確認距離（km）
+            <input
+                type="number"
+                id="settingNeighborDistance"
+                min="1"
+                max="500"
+            >
+        </label>
+
+        <label>
+            必要な周辺観測点数
+            <input
+                type="number"
+                id="settingMinNeighbors"
+                min="0"
+                max="20"
+            >
+        </label>
+
+        <h4>ノイズ対策</h4>
+
+        <label>
+            最低レベル
+            <input
+                type="number"
+                id="settingNoiseMinLevel"
+                min="0"
+                max="25"
+            >
+        </label>
+
+        <label>
+            最低上昇量
+            <input
+                type="number"
+                id="settingNoiseMinChange"
+                min="1"
+                max="25"
+            >
+        </label>
+
+        <label>
+            必要な連続フレーム数
+            <input
+                type="number"
+                id="settingNoiseFrames"
+                min="1"
+                max="10"
+            >
+        </label>
+
+        <label>
+            周辺確認距離（km）
+            <input
+                type="number"
+                id="settingNoiseDistance"
+                min="1"
+                max="500"
+            >
+        </label>
+
+        <label>
+            必要な周辺観測点数
+            <input
+                type="number"
+                id="settingNoiseNeighbors"
+                min="0"
+                max="20"
+            >
+        </label>
+
+        <div class="kyoshinSettingsActions">
+
+            <button
+                type="button"
+                onclick="saveKyoshinSettings()"
+            >
+                設定を保存
+            </button>
+
+            <button
+                type="button"
+                onclick="resetKyoshinSettings()"
+            >
+                初期設定に戻す
+            </button>
+
+        </div>
+
+    </div>
 
 </div>
 
-    <div style="color:white;">
-        その他ページ
-    <br><br><a href="Terms_of_Use_and_Privacy_Policy/Terms_of_Use_and_Privacy_Policy.html" style="padding:10px; background:#0057db; color:#000000; border-radius:5px; text-decoration:none;">利用規約およびプライバシーポリシー</a>
-    <br><br><a href="Thanks/Thanks.html" style="padding:10px; background:#0057db; color:#000000; border-radius:5px; text-decoration:none;">謝辞</a>
+    <div class="shakeDetectionSetting">
 
+        <div class="OtherText">
+            <div class="OtherTitle">
+                その他
+            </div>
+        
+            <div class="OtherDescription">
+                <br>
+                <a href="Thanks/Thanks.html"
+                    style="padding:10px; background:#000000; color:#ffffff; border-radius:5px; text-decoration:none;">謝辞</a>
+                <br><br>
+                <a href="Terms_of_Use_and_Privacy_Policy/Terms_of_Use_and_Privacy_Policy.html" 
+                    style="padding:10px; background:#000000; color:#ffffff; border-radius:5px; text-decoration:none;">利用規約およびプライバシーポリシー</a>
+            </div>
         </div>
-    </div>
+
+</div>
 
 </div> <!-- EQInfoContainer終了 -->
 
@@ -4007,8 +4311,234 @@ const colorList = {
 const kyoshinDetections = new Map();
 
 /* ============================
-   揺れの検知 Level1音声
+   強震モニタ 揺れの伝播解析
 ============================ */
+
+// 観測点ごとの揺れの履歴
+const kyoshinWaveHistories = new Map();
+
+// 履歴保持時間
+const KYOSHIN_WAVE_HISTORY_TIME = 60000;
+
+// 解析する最大観測点数
+const KYOSHIN_WAVE_MAX_STATIONS = 200;
+
+// P波到達候補
+const kyoshinPArrivals = new Map();
+
+// S波到達候補
+const kyoshinSArrivals = new Map();
+
+/* ============================
+   揺れの伝播解析 設定
+============================ */
+
+const KYOSHIN_WAVE_CONFIG = {
+
+    // 到達候補の保持時間
+    arrivalTimeout: 60000,
+
+    // 最低観測点数
+    minStations: 5,
+
+    // 最大走時誤差
+    maxRMS: 3.0,
+
+    // 観測点ごとの許容誤差
+    maxStationError: 5.0,
+
+    // 震源位置の最大補正距離（km）
+    maxCorrectionDistance: 50,
+
+    // 1回の補正で移動する割合
+    correctionRatio: 0.35,
+
+    // 深さの補正割合
+    depthCorrectionRatio: 0.3,
+
+    // 地震候補の保持時間
+    eventTimeout: 60000
+};
+
+// 独立推定イベント
+const kyoshinWaveEvents = new Map();
+
+// 現在表示中の推定イベント
+let activeKyoshinWaveEventId = null;
+
+// イベントID発行用
+let kyoshinWaveEventCounter = 0;
+
+/* ============================
+   P波到達候補検出
+============================ */
+
+function detectKyoshinPArrival(id, history) {
+
+    if (history.length < 3) {
+        return null;
+    }
+
+    // 既にP波候補がある場合
+    if (kyoshinPArrivals.has(id)) {
+        return kyoshinPArrivals.get(id);
+    }
+
+    for (let i = 2; i < history.length; i++) {
+
+        const a = history[i - 2];
+        const b = history[i - 1];
+        const c = history[i];
+
+        // 2フレーム連続上昇
+        const rising =
+            b.level > a.level &&
+            c.level > b.level;
+
+        // 合計4レベル以上上昇
+        const change =
+            c.level - a.level;
+
+        if (
+            rising &&
+            change >= 4 &&
+            c.level >= 7
+        ) {
+
+            const arrival = {
+                id,
+                time: b.time,
+                level: c.level
+            };
+
+            kyoshinPArrivals.set(
+                id,
+                arrival
+            );
+
+            return arrival;
+        }
+    }
+
+    return null;
+}
+
+/* ============================
+   S波到達候補検出
+============================ */
+
+function detectKyoshinSArrival(id, history) {
+
+    const pArrival =
+        kyoshinPArrivals.get(id);
+
+    if (!pArrival) return null;
+
+    if (kyoshinSArrivals.has(id)) {
+        return kyoshinSArrivals.get(id);
+    }
+
+    for (let i = 1; i < history.length; i++) {
+
+        const previous = history[i - 1];
+        const current = history[i];
+
+        // P波候補から3秒以上経過
+        if (
+            current.time - pArrival.time <
+            3000
+        ) {
+            continue;
+        }
+
+        const change =
+            current.level - previous.level;
+
+        // 急激な揺れの増加
+        if (
+            change >= 5 &&
+            current.level >= 12
+        ) {
+
+            const arrival = {
+                id,
+                time: current.time,
+                level: current.level
+            };
+
+            kyoshinSArrivals.set(
+                id,
+                arrival
+            );
+
+            return arrival;
+        }
+    }
+
+    return null;
+}
+
+/* ============================
+   P波・S波到達候補更新
+============================ */
+
+function updateKyoshinWaveArrivals(frameTime) {
+
+    cleanupKyoshinWaveArrivals(frameTime);
+
+    for (const [id, history] of kyoshinWaveHistories) {
+
+        if (history.length < 3) continue;
+
+        // 古い履歴から再検出しない
+        const recentHistory = history.filter(
+            item =>
+                frameTime - item.time <= 10000
+        );
+
+        if (recentHistory.length < 3) continue;
+
+        detectKyoshinPArrival(
+            id,
+            recentHistory
+        );
+
+        if (kyoshinPArrivals.has(id)) {
+
+            detectKyoshinSArrival(
+                id,
+                recentHistory
+            );
+        }
+    }
+}
+
+
+/* ============================
+   P波・S波候補の期限管理
+============================ */
+
+function cleanupKyoshinWaveArrivals(now) {
+
+    const timeout =
+        KYOSHIN_WAVE_CONFIG.arrivalTimeout;
+
+    for (const [id, arrival] of kyoshinPArrivals) {
+
+        if (now - arrival.time > timeout) {
+
+            kyoshinPArrivals.delete(id);
+            kyoshinSArrivals.delete(id);
+        }
+    }
+
+    for (const [id, arrival] of kyoshinSArrivals) {
+
+        if (now - arrival.time > timeout) {
+            kyoshinSArrivals.delete(id);
+        }
+    }
+}
 
 /* ============================
    揺れの検知 3段階音声
@@ -4020,11 +4550,136 @@ const kyoshinLevelSounds = {
     3: new Audio("sounds/Level3Kyoshin.wav")
 };
 
+/* ============================
+   観測点異常検出音
+============================ */
+
+const pointDetectedSound =
+    new Audio("sounds/PointDetected.wav");
+
+pointDetectedSound.preload = "auto";
+
+
 // 前回有効だったグリッド
 const activeKyoshinGrids = new Set();
 
 // グリッドごとの検知レベル
 const kyoshinGridLevels = new Map();
+
+/* ============================
+   グリッド表示タイマー
+============================ */
+
+// 初期表示5秒、最大15秒
+const KYOSHIN_GRID_INITIAL_TIME = 5000;
+const KYOSHIN_GRID_MAX_TIME = 15000;
+const KYOSHIN_GRID_EXTENSION = 5000;
+
+// グリッドごとの表示状態
+const kyoshinGridTimers = new Map();
+
+/* ============================
+   観測点 強調表示タイマー
+============================ */
+
+const kyoshinDetectionTimers = new Map();
+
+function updateKyoshinDetectionTimer(
+    id,
+    level,
+    detectedAt,
+    now = Date.now()
+) {
+
+    let timer = kyoshinDetectionTimers.get(id);
+
+    // 新しい異常検出イベント
+    if (!timer || timer.detectedAt !== detectedAt) {
+
+        kyoshinDetectionTimers.set(id, {
+            detectedAt,
+            expiresAt: now + 5000,
+            baseLevel: level
+        });
+
+        return;
+    }
+
+    // 期限切れなら再表示しない
+    if (now >= timer.expiresAt) {
+        return;
+    }
+
+    // 2レベル上昇するたびに5秒追加
+    const increase = level - timer.baseLevel;
+
+    if (increase >= 2) {
+
+        const steps = Math.floor(increase / 2);
+
+        timer.expiresAt = Math.min(
+            now + 15000,
+            timer.expiresAt + steps * 5000
+        );
+
+        timer.baseLevel += steps * 2;
+    }
+}
+
+function cleanupKyoshinDetectionTimers() {
+
+    // 検出自体が消えた観測点の状態だけ削除
+    for (const id of kyoshinDetectionTimers.keys()) {
+
+        if (!kyoshinDetections.has(id)) {
+            kyoshinDetectionTimers.delete(id);
+        }
+    }
+}
+
+// グリッドの表示期限を管理
+function updateKyoshinGridTimer(key, level, now) {
+
+    let timer = kyoshinGridTimers.get(key);
+
+    // 新規検出
+    if (!timer) {
+
+        kyoshinGridTimers.set(key, {
+            expiresAt: now + KYOSHIN_GRID_INITIAL_TIME,
+            baseLevel: level
+        });
+
+        return;
+    }
+
+    // レベルが2上昇するごとに5秒追加
+    const increase = level - timer.baseLevel;
+
+    if (increase >= 2) {
+
+        const steps = Math.floor(increase / 2);
+
+        timer.expiresAt = Math.min(
+            now + KYOSHIN_GRID_MAX_TIME,
+            timer.expiresAt +
+                steps * KYOSHIN_GRID_EXTENSION
+        );
+
+        timer.baseLevel += steps * 2;
+    }
+}
+
+// 期限切れグリッドを削除
+function cleanupKyoshinGridTimers(now = Date.now()) {
+
+    for (const [key, timer] of kyoshinGridTimers) {
+
+        if (now >= timer.expiresAt) {
+            kyoshinGridTimers.delete(key);
+        }
+    }
+}
 
 function getKyoshinAlertLevel(level) {
 
@@ -4086,10 +4741,28 @@ function setShakeDetectionEnabled(enabled) {
     // OFFにした場合
     kyoshinDetections.clear();
     kyoshinPendingCandidates.clear();
+    kyoshinBlueDetections.clear();
+    kyoshinDetectionTimers.clear();
+    kyoshinBlueWaveCandidates.clear();
+    kyoshinWaveHistories.clear();
+    kyoshinPArrivals.clear();
+    kyoshinSArrivals.clear();
+    kyoshinWaveEvents.clear();
+    activeKyoshinWaveEventId = null;
+    kyoshinWaveEventCounter = 0;
+    lastKyoshinEstimateTime = 0;
+
+    // 独立予報円の色を初期化
+    kyoshinWaveDisplayColor =
+        KYOSHIN_WAVE_COLORS.green;
+
+    kyoshinWaveBlinkStartTime = Date.now();
+
 
     // グリッド検出状態をリセット
     activeKyoshinGrids.clear();
     kyoshinGridLevels.clear();
+    kyoshinGridTimers.clear();
 
     // すべての検知音を停止
     for (const sound of Object.values(kyoshinLevelSounds)) {
@@ -4098,19 +4771,20 @@ function setShakeDetectionEnabled(enabled) {
         sound.currentTime = 0;
     }
 
+    // 観測点異常検出音も停止
+    pointDetectedSound.pause();
+    pointDetectedSound.currentTime = 0;
+
     previousIntensityLevels = null;
     lastProcessedFrameTime = null;
 
-    kyoshinEstimatedEarthquake = null;
-    lastKyoshinEstimateKey = null;
+    clearKyoshinEstimatedSource();
 
     kyoshinBlinkStartTime = null;
 
     // 独立推定P波円を削除
-    if (kyoshinPWaveCircle) {
-        map.removeLayer(kyoshinPWaveCircle);
-        kyoshinPWaveCircle = null;
-    }
+    clearKyoshinPWave();
+    clearKyoshinSWave();
 
     // 推定震源マーカーを削除
     clearTempHypo();
@@ -4127,19 +4801,134 @@ let previousIntensityLevels = null;
 // 確定前の仮候補
 const kyoshinPendingCandidates = new Map();
 
-// 検出条件
-const KYOSHIN_DETECTION_CONFIG = {
-    minLevel: 7,
-    minChange: 5,
+/* ============================
+   青色 仮検出表示
+============================ */
 
-    // 仮候補を保持する最大時間
+const kyoshinBlueDetections = new Map();
+
+/* ============================
+   青色検出 震源推定用データ
+============================ */
+
+const kyoshinBlueWaveCandidates = new Map();
+
+// 青色異常検出の記録保持時間
+let KYOSHIN_BLUE_WAVE_TIMEOUT = 20000;
+
+// 緑色異常検出の記録保持時間
+let KYOSHIN_GREEN_TIMEOUT = 30000;
+
+// 青色検出による震源推定開始条件
+let KYOSHIN_BLUE_MIN_STATIONS = 15;
+
+function registerKyoshinBlueWaveCandidate(
+    id,
+    lat,
+    lon,
+    frameTime,
+    level
+) {
+
+    const existing =
+        kyoshinBlueWaveCandidates.get(id);
+
+    // 同じ観測点の重複登録を防止
+    if (
+        existing &&
+        frameTime - existing.detectedAt <
+        KYOSHIN_BLUE_WAVE_TIMEOUT
+    ) {
+        return;
+    }
+
+    kyoshinBlueWaveCandidates.set(id, {
+        id,
+        lat,
+        lon,
+        detectedAt: frameTime,
+        level
+    });
+}
+
+function cleanupKyoshinBlueWaveCandidates(now) {
+
+    for (const [id, candidate] of
+        kyoshinBlueWaveCandidates) {
+
+        if (
+            now - candidate.detectedAt >
+            KYOSHIN_BLUE_WAVE_TIMEOUT
+        ) {
+            kyoshinBlueWaveCandidates.delete(id);
+        }
+    }
+}
+
+const KYOSHIN_BLUE_DURATION = 3000;
+
+function addKyoshinBlueDetection(
+    id,
+    lat,
+    lon,
+    detectedAt
+) {
+
+    // 既に確定検出されている場合は表示しない
+    if (kyoshinDetections.has(id)) {
+        return;
+    }
+
+    // 同じ仮候補は再登録しない
+    if (kyoshinBlueDetections.has(id)) {
+        return;
+    }
+
+    kyoshinBlueDetections.set(id, {
+        lat,
+        lon,
+        expiresAt: Date.now() + KYOSHIN_BLUE_DURATION
+    });
+}
+
+function cleanupKyoshinBlueDetections() {
+
+    const now = Date.now();
+
+    for (const [id, detection] of kyoshinBlueDetections) {
+
+        if (
+            now >= detection.expiresAt ||
+            kyoshinDetections.has(id)
+        ) {
+            kyoshinBlueDetections.delete(id);
+        }
+    }
+}
+
+// 検出条件
+/* ============================
+   青色 仮検出条件
+============================ */
+
+let KYOSHIN_BLUE_CONFIG = {
+    minLevel: 4,
+    minChange: 3
+};
+
+/* ============================
+   緑色 確定検出条件
+============================ */
+
+let KYOSHIN_DETECTION_CONFIG = {
+    minLevel: 7,
+    minChange: 6,
+
     pendingTimeout: 5000,
 
-    // 周辺観測点の確認範囲
     neighborDistanceKm: 50,
 
-    // 必要な周辺観測点数
-    minNeighbors: 1
+    minNeighbors: 3
 };
 
 /* ============================
@@ -4147,9 +4936,9 @@ const KYOSHIN_DETECTION_CONFIG = {
 ============================ */
 
 // 異常判定の基準
-const KYOSHIN_NOISE_CONFIG = {
+let KYOSHIN_NOISE_CONFIG = {
     minLevel: 7,
-    minChange: 5,
+    minChange: 6,
     requiredFrames: 2,
     neighborDistanceKm: 50,
     minNeighbors: 1
@@ -4173,11 +4962,12 @@ function detectKyoshinAnomalies(frameTime) {
 
     lastProcessedFrameTime = frameTime;
 
-    // 90秒経過した確定検出を削除
+    // 30秒経過した確定検出を削除
     for (const [id, detection] of kyoshinDetections) {
 
         if (
-            frameTime - detection.detectedAt > 90000
+            frameTime - detection.detectedAt >
+            KYOSHIN_GREEN_TIMEOUT
         ) {
             kyoshinDetections.delete(id);
         }
@@ -4195,6 +4985,14 @@ function detectKyoshinAnomalies(frameTime) {
         }
     );
 
+    // 観測点の揺れの履歴を更新
+    updateKyoshinWaveHistories(
+        levels,
+        frameTime
+    );
+
+    updateKyoshinWaveArrivals(frameTime);
+
     // 初回フレームは比較基準として保存
     if (
         !previousIntensityLevels ||
@@ -4206,6 +5004,57 @@ function detectKyoshinAnomalies(frameTime) {
     }
 
     const config = KYOSHIN_DETECTION_CONFIG;
+
+    // ============================
+    // 青色 仮検出
+    // ============================
+
+    for (let i = 0; i < levels.length; i++) {
+
+        const current = levels[i];
+        const previous = previousIntensityLevels[i];
+
+        const change = current - previous;
+
+        // 青色検出条件
+        if (
+            current < KYOSHIN_BLUE_CONFIG.minLevel ||
+            change < KYOSHIN_BLUE_CONFIG.minChange
+        ) {
+            continue;
+        }
+
+        const site = siteList.items[i];
+
+        if (!site) continue;
+
+        const lat = Number(site[0]);
+        const lon = Number(site[1]);
+
+        if (
+            !Number.isFinite(lat) ||
+            !Number.isFinite(lon)
+        ) {
+            continue;
+        }
+
+        // 青色表示（3秒）
+        addKyoshinBlueDetection(
+            i,
+            lat,
+            lon,
+            frameTime
+        );
+
+        // 青色検出を震源推定用に保存
+        registerKyoshinBlueWaveCandidate(
+            i,
+            lat,
+            lon,
+            frameTime,
+            current
+        );
+    }
 
     // ============================
     // ① 急上昇を仮候補として登録
@@ -4239,7 +5088,6 @@ function detectKyoshinAnomalies(frameTime) {
             continue;
         }
 
-        // 未登録の場合だけ仮候補を作成
         if (!kyoshinPendingCandidates.has(i)) {
 
             kyoshinPendingCandidates.set(i, {
@@ -4255,6 +5103,9 @@ function detectKyoshinAnomalies(frameTime) {
     // ============================
     // ② 仮候補の継続確認
     // ============================
+
+    // 今回のフレームで新規検出があったか
+    let newPointDetected = false;
 
     for (const [id, candidate] of kyoshinPendingCandidates) {
 
@@ -4341,18 +5192,42 @@ function detectKyoshinAnomalies(frameTime) {
 
         const existing = kyoshinDetections.get(id);
 
+        // 確定検出されたので青色表示を削除
+        kyoshinBlueDetections.delete(id);
+
         if (!existing) {
+
+            const detectedLevel = Math.max(
+                candidate.level,
+                current
+            );
 
             kyoshinDetections.set(id, {
                 id,
                 lat: candidate.lat,
                 lon: candidate.lon,
                 detectedAt: candidate.detectedAt,
-                level: Math.max(
-                    candidate.level,
-                    current
-                )
+                level: detectedLevel
             });
+
+            // 新しい緑色検出で独立震源タイマー延長
+            extendKyoshinSourceTimer();
+
+           // 新しい異常検出地点の表示タイマーを開始
+            updateKyoshinDetectionTimer(
+                id,
+                detectedLevel,
+                candidate.detectedAt
+            );
+
+            // 新規検出フラグ
+            newPointDetected = true;
+
+            console.log(
+                "観測点異常検出",
+                id,
+                detectedLevel
+            );
 
         } else {
 
@@ -4363,9 +5238,22 @@ function detectKyoshinAnomalies(frameTime) {
             );
         }
 
-        // 確定した候補を削除
-        kyoshinPendingCandidates.delete(id);
-    }
+       // 確定した候補を削除
+                kyoshinPendingCandidates.delete(id);
+            }
+
+            // ============================
+            // 観測点異常検出音
+            // ============================
+
+            // 今回のフレームで新規検出があれば1回だけ再生
+            if (newPointDetected) {
+
+                pointDetectedSound.currentTime = 0;
+
+                pointDetectedSound.play()
+                    .catch(console.error);
+            }
 
     // ============================
     // ⑤ 確定済み観測点の最大レベル更新
@@ -4389,12 +5277,72 @@ function detectKyoshinAnomalies(frameTime) {
     previousIntensityLevels = levels;
 
     // ============================
+    // 観測点の表示タイマー更新
+    // ============================
+
+    for (const [id, detection] of kyoshinDetections) {
+
+        updateKyoshinDetectionTimer(
+            id,
+            detection.level,
+            detection.detectedAt
+        );
+    }
+
+    cleanupKyoshinDetectionTimers();
+
+    // ============================
     // ⑥ 確定した地点だけ後続処理へ
     // ============================
+
 
     checkKyoshinGridDetection();
 
     analyzeKyoshinEarthquakes();
+}
+
+/* ============================
+   揺れの履歴更新
+============================ */
+
+function updateKyoshinWaveHistories(levels, frameTime) {
+
+    if (!siteList?.items) return;
+
+    const now = frameTime;
+
+    for (
+        let i = 0;
+        i < levels.length &&
+        i < siteList.items.length;
+        i++
+    ) {
+
+        const level = levels[i];
+
+        let history = kyoshinWaveHistories.get(i);
+
+        if (!history) {
+
+            history = [];
+
+            kyoshinWaveHistories.set(i, history);
+        }
+
+        history.push({
+            time: now,
+            level
+        });
+
+        // 古い履歴を削除
+        while (
+            history.length &&
+            now - history[0].time >
+            KYOSHIN_WAVE_HISTORY_TIME
+        ) {
+            history.shift();
+        }
+    }
 }
 
 /* ============================
@@ -4404,25 +5352,275 @@ function detectKyoshinAnomalies(frameTime) {
 // 推定結果
 let kyoshinEstimatedEarthquake = null;
 
+/* ============================
+   独立推定震源 表示タイマー
+============================ */
+
+const KYOSHIN_SOURCE_INITIAL_TIME = 30000;
+const KYOSHIN_SOURCE_MAX_TIME = 30000;
+const KYOSHIN_SOURCE_EXTENSION = 5000;
+
+let kyoshinSourceExpiresAt = null;
+
+// すでに延長に使用した緑色観測点
+const kyoshinSourceExtendedStations = new Set();
+
+// 独立推定表示を消去
+function clearKyoshinEstimatedSource() {
+
+    kyoshinEstimatedEarthquake = null;
+    lastKyoshinEstimateKey = null;
+
+    kyoshinSourceExpiresAt = null;
+
+    kyoshinSourceExtendedStations.clear();
+
+    clearTempHypo();
+    clearKyoshinPWave();
+    clearKyoshinSWave();
+}
+
+// 初回推定時にタイマー開始
+function startKyoshinSourceTimer() {
+
+    if (kyoshinSourceExpiresAt !== null) {
+        return;
+    }
+
+    kyoshinSourceExpiresAt =
+        Date.now() + KYOSHIN_SOURCE_INITIAL_TIME;
+
+    kyoshinSourceExtendedStations.clear();
+
+    // 既存の緑色観測点は延長対象にしない
+    for (const id of kyoshinDetections.keys()) {
+        kyoshinSourceExtendedStations.add(id);
+    }
+}
+
+// 新しい緑色検出で延長
+function extendKyoshinSourceTimer() {
+
+    if (kyoshinSourceExpiresAt === null) {
+        return;
+    }
+
+    const now = Date.now();
+
+    if (now >= kyoshinSourceExpiresAt) {
+        clearKyoshinEstimatedSource();
+        return;
+    }
+
+    for (const id of kyoshinDetections.keys()) {
+
+        if (kyoshinSourceExtendedStations.has(id)) {
+            continue;
+        }
+
+        kyoshinSourceExtendedStations.add(id);
+
+        kyoshinSourceExpiresAt = Math.min(
+            now + KYOSHIN_SOURCE_MAX_TIME,
+            kyoshinSourceExpiresAt +
+                KYOSHIN_SOURCE_EXTENSION
+        );
+    }
+}
+
+// 期限切れを確認
+function checkKyoshinSourceTimer() {
+
+    if (
+        kyoshinSourceExpiresAt !== null &&
+        Date.now() >= kyoshinSourceExpiresAt
+    ) {
+        clearKyoshinEstimatedSource();
+    }
+}
+
 // 前回の推定対象
 let lastKyoshinEstimateKey = null;
 
+let lastKyoshinEstimateTime = 0;
+
+const KYOSHIN_ESTIMATE_INTERVAL = 3000;
+
 // 最低観測点数
-const KYOSHIN_MIN_STATIONS = 4;
+let KYOSHIN_MIN_STATIONS = 5;
 
 // グループ化条件
 const KYOSHIN_GROUP_TIME = 30000;
-const KYOSHIN_GROUP_DISTANCE = 300;
-
+const KYOSHIN_GROUP_DISTANCE = 500;
 
 /* ============================
-   ① 観測点のグループ化
+   強震モニタ 地震イベント管理
+============================ */
+
+function updateKyoshinWaveEvents(groups, now) {
+
+    const timeout =
+        KYOSHIN_WAVE_CONFIG.eventTimeout;
+
+    // 古いイベントを削除
+    for (const [id, event] of kyoshinWaveEvents) {
+
+        if (now - event.lastUpdate > timeout) {
+
+            kyoshinWaveEvents.delete(id);
+
+            if (activeKyoshinWaveEventId === id) {
+                activeKyoshinWaveEventId = null;
+            }
+        }
+    }
+
+    const updatedEvents = new Set();
+
+    for (const group of groups) {
+
+        const stationIds =
+            new Set(group.map(s => s.id));
+
+        const centerLat =
+            kyoshinMedian(group.map(s => s.lat));
+
+        const centerLon =
+            kyoshinMedian(group.map(s => s.lon));
+
+        const firstTime =
+            Math.min(...group.map(s => s.detectedAt));
+
+        let bestEvent = null;
+        let bestScore = -Infinity;
+
+        // 既存イベントとの照合
+        for (const event of kyoshinWaveEvents.values()) {
+
+            if (updatedEvents.has(event.id)) {
+                continue;
+            }
+
+            const timeDifference =
+                Math.abs(
+                    firstTime - event.firstTime
+                );
+
+            if (timeDifference > 30000) {
+                continue;
+            }
+
+            const distance =
+                map.distance(
+                    [centerLat, centerLon],
+                    [event.centerLat, event.centerLon]
+                ) / 1000;
+
+            if (distance > 300) {
+                continue;
+            }
+
+            // 共通観測点数
+            let overlap = 0;
+
+            for (const id of stationIds) {
+
+                if (event.stationIds.has(id)) {
+                    overlap++;
+                }
+            }
+
+            // 共通観測点を優先
+            const score =
+                overlap * 100 -
+                distance -
+                timeDifference / 1000;
+
+            if (score > bestScore) {
+
+                bestScore = score;
+                bestEvent = event;
+            }
+        }
+
+        if (bestEvent) {
+
+            // 既存イベント更新
+            bestEvent.stationIds = stationIds;
+
+            bestEvent.centerLat = centerLat;
+            bestEvent.centerLon = centerLon;
+
+            bestEvent.lastUpdate = now;
+
+            updatedEvents.add(bestEvent.id);
+
+        } else {
+
+            // 新しいイベントを生成
+            const id =
+                `KYOSHIN_${++kyoshinWaveEventCounter}`;
+
+            kyoshinWaveEvents.set(id, {
+
+                id,
+
+                stationIds,
+
+                centerLat,
+                centerLon,
+
+                firstTime,
+
+                lastUpdate: now,
+
+                estimatedSource: null
+            });
+
+            updatedEvents.add(id);
+
+            console.log(
+                "新規強震モニタイベント",
+                id
+            );
+        }
+    }
+}
+
+/* ============================
+   青色・緑色 統合震源候補
 ============================ */
 
 function groupKyoshinDetections() {
 
+    const now = lastKyoshinFrameTime;
+
+    cleanupKyoshinBlueWaveCandidates(now);
+
+    const combined = new Map();
+
+    // 青色検出
+    for (const candidate of
+        kyoshinBlueWaveCandidates.values()) {
+
+        combined.set(candidate.id, {
+            ...candidate,
+            source: "blue"
+        });
+    }
+
+    // 緑色検出を優先
+    for (const detection of
+        kyoshinDetections.values()) {
+
+        combined.set(detection.id, {
+            ...detection,
+            source: "green"
+        });
+    }
+
     const detections = [
-        ...kyoshinDetections.values()
+        ...combined.values()
     ].sort(
         (a, b) => a.detectedAt - b.detectedAt
     );
@@ -4432,9 +5630,7 @@ function groupKyoshinDetections() {
 
     for (const seed of detections) {
 
-        if (visited.has(seed.id)) {
-            continue;
-        }
+        if (visited.has(seed.id)) continue;
 
         const group = [seed];
 
@@ -4486,11 +5682,21 @@ function groupKyoshinDetections() {
             }
         }
 
-        if (
-            group.length >=
-            KYOSHIN_MIN_STATIONS
-        ) {
+        // 青色観測点数
+        const blueCount = group.filter(
+            station => station.source === "blue"
+        ).length;
 
+        // 緑色観測点数
+        const greenCount = group.filter(
+            station => station.source === "green"
+        ).length;
+
+        // 青色15地点以上、または緑色5地点以上
+        if (
+            blueCount >= KYOSHIN_BLUE_MIN_STATIONS ||
+            greenCount >= KYOSHIN_WAVE_CONFIG.minStations
+        ) {
             groups.push(group);
         }
     }
@@ -4530,71 +5736,124 @@ function kyoshinMedian(values) {
 
 
 /* ============================
-   ③ 震源候補の走時誤差評価
+   P波・S波 震源評価
 ============================ */
 
-function evaluateKyoshinSource(
+function evaluateKyoshinWaveSource(
     group,
     lat,
     lon,
     depth
 ) {
 
-    const origins = [];
+    const observations = [];
 
     for (const station of group) {
 
-        // 推定震央から観測点までの距離
         const distance =
             map.distance(
                 [lat, lon],
                 [station.lat, station.lon]
             ) / 1000;
 
-        // JMA2001 P波走時
-        const travelTime =
-            interpolateJMATime(
-                depth,
-                distance,
-                "P"
+        const p =
+            kyoshinPArrivals.get(station.id) ||
+            (
+                station.source === "blue"
+                    ? {
+                        id: station.id,
+                        time: station.detectedAt,
+                        level: station.level
+                    }
+                    : null
             );
 
-        if (
-            travelTime === null ||
-            !Number.isFinite(travelTime)
-        ) {
-            return null;
-        }
+        const s =
+            kyoshinSArrivals.get(station.id);
 
-        // 観測時刻から発生時刻を逆算
-        origins.push(
-            station.detectedAt / 1000 -
-            travelTime
-        );
+        for (const [arrival, wave] of [
+            [p, "P"],
+            [s, "S"]
+        ]) {
+
+            if (!arrival) continue;
+
+            const travelTime =
+                interpolateJMATime(
+                    depth,
+                    distance,
+                    wave
+                );
+
+            if (
+                travelTime === null ||
+                !Number.isFinite(travelTime)
+            ) {
+                continue;
+            }
+
+            observations.push({
+                stationId: station.id,
+                origin:
+                    arrival.time / 1000 -
+                    travelTime
+            });
+        }
+    }
+
+    if (
+        observations.length <
+        KYOSHIN_WAVE_CONFIG.minStations
+    ) {
+        return null;
     }
 
     // 発生時刻の中央値
-    const originSec =
+    const origins =
+        observations.map(o => o.origin);
+
+    const medianOrigin =
         kyoshinMedian(origins);
+
+    // 外れ値除去
+    const filtered = observations.filter(o => {
+
+        return Math.abs(
+            o.origin - medianOrigin
+        ) <= KYOSHIN_WAVE_CONFIG.maxStationError;
+    });
+
+    const uniqueStations = new Set(
+        filtered.map(o => o.stationId)
+    );
+
+    if (
+        uniqueStations.size <
+        KYOSHIN_WAVE_CONFIG.minStations
+    ) {
+        return null;
+    }
+
+    const originSec =
+        kyoshinMedian(
+            filtered.map(o => o.origin)
+        );
 
     let errorSum = 0;
 
-    // 各観測点の走時誤差
-    for (const estimatedOrigin of origins) {
+    for (const observation of filtered) {
 
         const error =
-            estimatedOrigin - originSec;
+            observation.origin - originSec;
 
         errorSum += error * error;
     }
 
-    const rms =
-        Math.sqrt(
-            errorSum / origins.length
-        );
+    const rms = Math.sqrt(
+        errorSum / filtered.length
+    );
 
     return {
-
         lat,
         lon,
         depth,
@@ -4603,7 +5862,9 @@ function evaluateKyoshinSource(
 
         rms,
 
-        stationCount: group.length
+        stationCount: uniqueStations.size,
+
+        observationCount: filtered.length
     };
 }
 
@@ -4614,12 +5875,24 @@ function evaluateKyoshinSource(
 
 function estimateKyoshinSource(group) {
 
-    if (
-        !jma2001Table ||
-        group.length < KYOSHIN_MIN_STATIONS
-    ) {
-        return null;
-    }
+        if (!jma2001Table) {
+            return null;
+        }
+
+        const blueCount = group.filter(
+            station => station.source === "blue"
+        ).length;
+
+        const greenCount = group.filter(
+            station => station.source === "green"
+        ).length;
+
+        if (
+            blueCount < KYOSHIN_BLUE_MIN_STATIONS &&
+            greenCount < KYOSHIN_WAVE_CONFIG.minStations
+        ) {
+            return null;
+        }
 
     // 観測点の中心
     const centerLat =
@@ -4663,7 +5936,7 @@ function estimateKyoshinSource(group) {
             ]) {
 
                 const result =
-                    evaluateKyoshinSource(
+                    evaluateKyoshinWaveSource(
                         group,
                         lat,
                         lon,
@@ -4721,7 +5994,7 @@ function estimateKyoshinSource(group) {
             ) {
 
                 const result =
-                    evaluateKyoshinSource(
+                    evaluateKyoshinWaveSource(
                         group,
                         lat,
                         lon,
@@ -4742,113 +6015,240 @@ function estimateKyoshinSource(group) {
     return best;
 }
 
+/* ============================
+   震源補正の安定化
+============================ */
+
+function stabilizeKyoshinSource(previous, next) {
+
+    if (!previous) {
+        return next;
+    }
+
+    const distance =
+        map.distance(
+            [previous.lat, previous.lon],
+            [next.lat, next.lon]
+        ) / 1000;
+
+    // 1回の最大補正距離
+    const maxDistance =
+        KYOSHIN_WAVE_CONFIG.maxCorrectionDistance;
+
+    // 位置補正割合
+    const ratio =
+        KYOSHIN_WAVE_CONFIG.correctionRatio;
+
+    // 深さ補正割合
+    const depthRatio =
+        KYOSHIN_WAVE_CONFIG.depthCorrectionRatio;
+
+    // 最大移動距離を制限
+    const movementRatio =
+        distance > maxDistance
+            ? maxDistance / distance
+            : 1;
+
+    const effectiveRatio =
+        ratio * movementRatio;
+
+    return {
+        ...next,
+
+        lat:
+            previous.lat +
+            (next.lat - previous.lat) *
+            effectiveRatio,
+
+        lon:
+            previous.lon +
+            (next.lon - previous.lon) *
+            effectiveRatio,
+
+        depth:
+            previous.depth +
+            (next.depth - previous.depth) *
+            depthRatio,
+
+        originTime:
+            previous.originTime +
+            (next.originTime -
+             previous.originTime) *
+            ratio
+    };
+}
 
 /* ============================
-   ⑤ 地震候補解析・結果管理
+   リアルタイム独立震源推定
 ============================ */
 
 function analyzeKyoshinEarthquakes() {
 
-    if (!shakeDetectionEnabled) {
-        return;
-    }
+    if (!shakeDetectionEnabled) return;
+    if (!jma2001Table) return;
 
-    if (!jma2001Table) {
-        return;
-    }
-
-    // 異常検出地点をグループ化
     const groups =
-        groupKyoshinDetections();
+    groupKyoshinDetections();
 
-    if (!groups.length) {
+    const now = Date.now();
+
+    // 地震イベントを登録・更新
+    updateKyoshinWaveEvents(
+        groups,
+        now
+    );
+
+    if (!groups.length) return;
+
+    if (
+        now - lastKyoshinEstimateTime <
+        KYOSHIN_ESTIMATE_INTERVAL
+    ) {
         return;
     }
 
-    // 観測点数が最大のグループを使用
+    lastKyoshinEstimateTime = now;
+
+    // 最も観測点数が多いグループ
     const group = groups.sort(
         (a, b) => b.length - a.length
     )[0];
 
-    // 観測点の組み合わせを識別
+    // このグループに対応するイベントを探す
+    const stationIds =
+        new Set(group.map(s => s.id));
+
+    let selectedEvent = null;
+    let bestOverlap = 0;
+
+    for (const event of kyoshinWaveEvents.values()) {
+
+        let overlap = 0;
+
+        for (const id of stationIds) {
+
+            if (event.stationIds.has(id)) {
+                overlap++;
+            }
+        }
+
+        if (overlap > bestOverlap) {
+
+            bestOverlap = overlap;
+            selectedEvent = event;
+        }
+    }
+
+    if (!selectedEvent) return;
+
+    // 表示中イベントを更新
+    activeKyoshinWaveEventId =
+        selectedEvent.id;
+
     const key = group
         .map(s => s.id)
         .sort((a, b) => a - b)
         .join("_");
 
-    // 同じ組み合わせでは再計算しない
-    if (key === lastKyoshinEstimateKey) {
-        return;
-    }
+    // ============================
+    // 独立予報円の色を決定
+    // ============================
 
-    // 独立震源推定
-    const result =
-        estimateKyoshinSource(group);
+    // ============================
+// 震源推定
+// ============================
 
-    if (!result) {
-        return;
-    }
+const result =
+    estimateKyoshinSource(group);
 
-    // 走時誤差による判定
-    if (result.rms > 3.0) {
-
-        console.log(
-            "強震モニタ震源候補棄却",
-            result
-        );
-
-        return;
-    }
-
-    // 推定成功後にキーを保存
-    lastKyoshinEstimateKey = key;
-
-    // 推定結果を保存
-    kyoshinEstimatedEarthquake = result;
-
-    // 推定震源マーカーを表示
-    drawTempHypo(
-        result.lat,
-        result.lon
-    );
-
-// 独立推定P波円を更新
-updateIndependentKyoshinPWave();
-
-if (!shakeDetectionEnabled) {
+// 推定失敗
+if (!result) {
     return;
 }
 
-    console.log(
-        "===== 強震モニタ独立震源推定 ====="
+// 走時誤差による判定
+if (
+    result.rms >
+    KYOSHIN_WAVE_CONFIG.maxRMS
+) {
+    console.warn(
+        "走時誤差が大きいため棄却",
+        result
     );
 
-    console.table({
+    return;
+}
 
-        緯度:
-            result.lat.toFixed(3),
+// ============================
+// 独立予報円の色を決定
+// ============================
 
-        経度:
-            result.lon.toFixed(3),
+    const blueCount = group.filter(
+        station => station.source === "blue"
+    ).length;
 
-        深さ:
-            `${result.depth}km`,
+    const greenCount = group.filter(
+        station => station.source === "green"
+    ).length;
 
-        発生時刻:
-            new Date(
-                result.originTime
-            ).toLocaleString("ja-JP"),
+    // 緑色の確定検出が5地点以上なら緑
+    // それ以外は青
+    const detectionSource =
+        greenCount >= KYOSHIN_WAVE_CONFIG.minStations
+            ? "green"
+            : "blue";
 
-        観測点数:
-            result.stationCount,
+    // 推定成功時のみ色を更新
+    kyoshinWaveDisplayColor =
+        KYOSHIN_WAVE_COLORS[detectionSource];
 
-        走時誤差:
-            `${result.rms.toFixed(2)}秒`
-    });
+    console.log(
+        "独立予報円の色更新",
+        detectionSource,
+        kyoshinWaveDisplayColor
+    );
+
+    // 前回結果との整合性を確認
+    const stabilized =
+        stabilizeKyoshinSource(
+            selectedEvent.estimatedSource,
+            result
+        );
+
+    // イベントごとに推定結果を保存
+    selectedEvent.estimatedSource = stabilized;
+
+    kyoshinEstimatedEarthquake =
+        stabilized;
+
+        // 独立震源表示タイマー開始
+        startKyoshinSourceTimer();
+
+        lastKyoshinEstimateKey = key;
+
+    // 震源マーカー更新
+    drawTempHypo(
+        stabilized.lat,
+        stabilized.lon
+    );
+
+    // P波・S波更新
+    updateIndependentKyoshinPWave();
+
+    console.log(
+        "独立推定震源更新",
+        {
+            lat: stabilized.lat,
+            lon: stabilized.lon,
+            depth: stabilized.depth,
+            rms: stabilized.rms,
+            stations: stabilized.stationCount
+        }
+    );
 }
 
 /* ============================
-   強震モニタ独立P波円
+   独立推定 P波・S波
 ============================ */
 
 function updateIndependentKyoshinPWave() {
@@ -4862,43 +6262,72 @@ function updateIndependentKyoshinPWave() {
     const elapsed =
         (Date.now() - eq.originTime) / 1000;
 
-   if (
+    if (
         !Number.isFinite(elapsed) ||
         elapsed < 0 ||
         elapsed > 180
     ) {
 
         clearKyoshinPWave();
-
-        // 推定震源マーカーも削除
+        clearKyoshinSWave();
         clearTempHypo();
 
         if (elapsed > 180) {
             kyoshinEstimatedEarthquake = null;
+            lastKyoshinEstimateKey = null;
         }
 
         return;
     }
 
-    const radius =
+    const pRadius =
         calculateJMARadius(
             elapsed,
             eq.depth,
             "P"
         );
 
+    const sRadius =
+        calculateJMARadius(
+            elapsed,
+            eq.depth,
+            "S"
+        );
+
+    // P波
     if (
-        radius === null ||
-        radius <= 0
+        pRadius !== null &&
+        pRadius > 0
     ) {
-        return;
+
+        drawKyoshinPWave(
+            eq.lat,
+            eq.lon,
+            pRadius
+        );
+
+    } else if (kyoshinPWaveCircle) {
+
+        map.removeLayer(kyoshinPWaveCircle);
+        kyoshinPWaveCircle = null;
     }
 
-    drawKyoshinPWave(
-        eq.lat,
-        eq.lon,
-        radius
-    );
+    // S波
+    if (
+        sRadius !== null &&
+        sRadius > 0
+    ) {
+
+        drawKyoshinSWave(
+            eq.lat,
+            eq.lon,
+            sRadius
+        );
+
+    } else {
+
+        clearKyoshinSWave();
+    }
 }
 
 function resizeKyoshinCanvas() {
@@ -5200,8 +6629,8 @@ function updateKyoshinPWave() {
         .map(item => item.distance)
         .sort((a, b) => a - b);
 
-    // 4地点以上の検出が必要
-    if (distances.length < 4) {
+    // 5地点以上の検出が必要
+    if (distances.length < 5) {
         return;
     }
 
@@ -5267,7 +6696,10 @@ function checkKyoshinGridDetection() {
     // グリッドごとに検出地点と最大レベルを集計
     for (const detection of kyoshinDetections.values()) {
 
-        if (now - detection.detectedAt > 90000) {
+        if (
+            now - detection.detectedAt >
+            KYOSHIN_GREEN_TIMEOUT
+        ) {
             continue;
         }
 
@@ -5299,6 +6731,20 @@ function checkKyoshinGridDetection() {
     for (const [key, grid] of grids) {
 
         if (grid.count < 2) continue;
+
+        // グリッドタイマー更新
+        updateKyoshinGridTimer(
+            key,
+            grid.maxLevel,
+            Date.now()
+        );
+
+        // 表示期限を確認
+        const timer = kyoshinGridTimers.get(key);
+
+        if (!timer || Date.now() >= timer.expiresAt) {
+            continue;
+        }
 
         currentGrids.add(key);
 
@@ -5420,7 +6866,7 @@ function drawKyoshinDetectionGrids() {
     // グリッドごとの検出地点数と最大レベル
     for (const detection of kyoshinDetections.values()) {
 
-        if (now - detection.detectedAt > 90000) {
+        if (now - detection.detectedAt > 30000) {
             continue;
         }
 
@@ -5448,10 +6894,22 @@ function drawKyoshinDetectionGrids() {
 
     kyoshinCtx.save();
 
-    for (const [key, grid] of grids) {
+// 期限切れグリッドを削除
+cleanupKyoshinGridTimers();
+
+for (const [key, grid] of grids) {
 
         // 2地点以上でグリッド表示
         if (grid.count < 2) continue;
+
+        // 表示タイマーを確認
+        const timer = kyoshinGridTimers.get(key);
+
+        if (!timer) continue;
+
+        if (Date.now() >= timer.expiresAt) {
+            continue;
+       }
 
         const [lat, lon] = key
             .split("_")
@@ -5509,30 +6967,84 @@ function drawKyoshinDetectionGrids() {
 }
 
 /* ============================
+   青色 仮検出地点の描画
+============================ */
+
+function drawKyoshinBlueDetections() {
+
+    cleanupKyoshinBlueDetections();
+
+    kyoshinCtx.save();
+
+    for (const detection of kyoshinBlueDetections.values()) {
+
+        const point =
+            map.latLngToContainerPoint([
+                detection.lat,
+                detection.lon
+            ]);
+
+        kyoshinCtx.beginPath();
+
+        kyoshinCtx.arc(
+            point.x,
+            point.y,
+            6,
+            0,
+            Math.PI * 2
+        );
+
+        kyoshinCtx.strokeStyle = "#0088ff";
+        kyoshinCtx.lineWidth = 5;
+
+        // 青色表示は点滅しない
+        kyoshinCtx.globalAlpha = 0.8;
+
+        kyoshinCtx.shadowColor = "#0088ff";
+        kyoshinCtx.shadowBlur = 8;
+
+        kyoshinCtx.stroke();
+    }
+
+    kyoshinCtx.restore();
+}
+
+/* ============================
    強震モニタ異常検出地点の強調
 ============================ */
 
 function drawKyoshinDetections() {
 
-    const now = lastKyoshinFrameTime;
+    const now = Date.now();
 
     kyoshinCtx.save();
 
-    for (const detection of kyoshinDetections.values()) {
+    for (const [id, detection] of kyoshinDetections) {
 
-        // 90秒経過した地点は表示しない
+        // 観測点ごとの表示タイマー
+        const timer =
+            kyoshinDetectionTimers.get(id);
+
+        if (!timer) continue;
+
+        // 別の検出イベントなら表示しない
         if (
-            now - detection.detectedAt > 90000
+            timer.detectedAt !== detection.detectedAt
         ) {
             continue;
         }
 
-        const point = map.latLngToContainerPoint([
-            detection.lat,
-            detection.lon
-        ]);
+        // 表示時間終了
+        if (now >= timer.expiresAt) {
+            continue;
+        }
 
-        // 外側の緑色の円
+        const point =
+            map.latLngToContainerPoint([
+                detection.lat,
+                detection.lon
+            ]);
+
         kyoshinCtx.beginPath();
 
         kyoshinCtx.arc(
@@ -5545,6 +7057,8 @@ function drawKyoshinDetections() {
 
         kyoshinCtx.strokeStyle = "#80ff80";
         kyoshinCtx.lineWidth = 5;
+
+        // 既存の0.5秒点滅
         kyoshinCtx.globalAlpha =
             getKyoshinBlinkOpacity();
 
@@ -5631,10 +7145,13 @@ kyoshinCtx.fill();
     // 揺れの検知がONの場合だけ描画
     if (shakeDetectionEnabled) {
 
+        // 青色の仮検出地点
+        drawKyoshinBlueDetections();
+
         // 異常検出2地点以上のグリッド
         drawKyoshinDetectionGrids();
 
-        // 異常検出地点の強調表示
+        // 緑色の確定検出地点
         drawKyoshinDetections();
     }
 
@@ -6128,6 +7645,11 @@ function animateKyoshin(timestamp) {
         lastIndependentWaveUpdate = timestamp;
 
         if (shakeDetectionEnabled) {
+
+            // 独立震源の表示期限を確認
+            checkKyoshinSourceTimer();
+
+            // 独立推定P波・S波を更新
             updateIndependentKyoshinPWave();
         }
     }
@@ -6165,6 +7687,229 @@ if ('serviceWorker' in navigator) {
           });
       });
     }
+
+/* ============================
+   揺れの検知 詳細設定管理
+============================ */
+
+const KYOSHIN_SETTINGS_KEY =
+    "QuakeWide_KyoshinSettings";
+
+const KYOSHIN_DEFAULT_SETTINGS = {
+    blueTimeout: 20,
+    greenTimeout: 30,
+
+    blueStations: 15,
+    greenStations: 5,
+
+    blueMinLevel: 4,
+    blueMinChange: 3,
+
+    greenMinLevel: 7,
+    greenMinChange: 6,
+    pendingTimeout: 5000,
+    neighborDistance: 50,
+    minNeighbors: 3,
+
+    noiseMinLevel: 7,
+    noiseMinChange: 6,
+    noiseFrames: 2,
+    noiseDistance: 50,
+    noiseNeighbors: 1
+};
+
+const KYOSHIN_SETTING_IDS = {
+    blueTimeout: "settingBlueTimeout",
+    greenTimeout: "settingGreenTimeout",
+
+    blueStations: "settingBlueStations",
+    greenStations: "settingGreenStations",
+
+    blueMinLevel: "settingBlueMinLevel",
+    blueMinChange: "settingBlueMinChange",
+
+    greenMinLevel: "settingGreenMinLevel",
+    greenMinChange: "settingGreenMinChange",
+
+    pendingTimeout: "settingPendingTimeout",
+    neighborDistance: "settingNeighborDistance",
+    minNeighbors: "settingMinNeighbors",
+
+    noiseMinLevel: "settingNoiseMinLevel",
+    noiseMinChange: "settingNoiseMinChange",
+    noiseFrames: "settingNoiseFrames",
+    noiseDistance: "settingNoiseDistance",
+    noiseNeighbors: "settingNoiseNeighbors"
+};
+
+function toggleKyoshinSettings() {
+
+    const panel =
+        document.getElementById("kyoshinSettingsPanel");
+
+    panel.style.display =
+        panel.style.display === "none"
+            ? "block"
+            : "none";
+}
+
+function applyKyoshinSettings(settings) {
+
+    KYOSHIN_BLUE_WAVE_TIMEOUT =
+        settings.blueTimeout * 1000;
+
+    KYOSHIN_GREEN_TIMEOUT =
+        settings.greenTimeout * 1000;
+
+    KYOSHIN_BLUE_MIN_STATIONS =
+        settings.blueStations;
+
+    KYOSHIN_MIN_STATIONS =
+        settings.greenStations;
+
+    KYOSHIN_WAVE_CONFIG.minStations =
+        settings.greenStations;
+
+    KYOSHIN_BLUE_CONFIG.minLevel =
+        settings.blueMinLevel;
+
+    KYOSHIN_BLUE_CONFIG.minChange =
+        settings.blueMinChange;
+
+    KYOSHIN_DETECTION_CONFIG.minLevel =
+        settings.greenMinLevel;
+
+    KYOSHIN_DETECTION_CONFIG.minChange =
+        settings.greenMinChange;
+
+    KYOSHIN_DETECTION_CONFIG.pendingTimeout =
+        settings.pendingTimeout;
+
+    KYOSHIN_DETECTION_CONFIG.neighborDistanceKm =
+        settings.neighborDistance;
+
+    KYOSHIN_DETECTION_CONFIG.minNeighbors =
+        settings.minNeighbors;
+
+    KYOSHIN_NOISE_CONFIG.minLevel =
+        settings.noiseMinLevel;
+
+    KYOSHIN_NOISE_CONFIG.minChange =
+        settings.noiseMinChange;
+
+    KYOSHIN_NOISE_CONFIG.requiredFrames =
+        settings.noiseFrames;
+
+    KYOSHIN_NOISE_CONFIG.neighborDistanceKm =
+        settings.noiseDistance;
+
+    KYOSHIN_NOISE_CONFIG.minNeighbors =
+        settings.noiseNeighbors;
+}
+
+function updateKyoshinSettingsInputs(settings) {
+
+    for (const [key, id] of
+        Object.entries(KYOSHIN_SETTING_IDS)) {
+
+        const input =
+            document.getElementById(id);
+
+        if (input) {
+            input.value = settings[key];
+        }
+    }
+}
+
+function saveKyoshinSettings() {
+
+    const settings = {};
+
+    for (const [key, id] of
+        Object.entries(KYOSHIN_SETTING_IDS)) {
+
+        const input =
+            document.getElementById(id);
+
+        const value = Number(input.value);
+
+        if (
+            !Number.isFinite(value) ||
+            value < Number(input.min) ||
+            value > Number(input.max)
+        ) {
+            alert("設定値が範囲外です: " + key);
+            return;
+        }
+
+        settings[key] = value;
+    }
+
+    localStorage.setItem(
+        KYOSHIN_SETTINGS_KEY,
+        JSON.stringify(settings)
+    );
+
+    applyKyoshinSettings(settings);
+
+    console.log(
+        "揺れの検知 設定保存",
+        settings
+    );
+
+    alert("設定を保存しました");
+}
+
+function resetKyoshinSettings() {
+
+    localStorage.removeItem(
+        KYOSHIN_SETTINGS_KEY
+    );
+
+    applyKyoshinSettings(
+        KYOSHIN_DEFAULT_SETTINGS
+    );
+
+    updateKyoshinSettingsInputs(
+        KYOSHIN_DEFAULT_SETTINGS
+    );
+}
+
+function loadKyoshinSettings() {
+
+    let settings =
+        KYOSHIN_DEFAULT_SETTINGS;
+
+    try {
+
+        const saved =
+            localStorage.getItem(
+                KYOSHIN_SETTINGS_KEY
+            );
+
+        if (saved) {
+
+            settings = {
+                ...KYOSHIN_DEFAULT_SETTINGS,
+                ...JSON.parse(saved)
+            };
+        }
+
+    } catch (err) {
+
+        console.error(
+            "揺れの検知 設定読み込み失敗",
+            err
+        );
+    }
+
+    applyKyoshinSettings(settings);
+
+    updateKyoshinSettingsInputs(settings);
+}
+
+// 起動時に設定を読み込む
+loadKyoshinSettings();
 
 </script>
 
