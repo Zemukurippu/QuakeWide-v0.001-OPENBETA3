@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>QuakeWide v0.001_OPENBETA_7</title>
+<title>QuakeWide v0.001_OPENBETA_8</title>
 
 <link rel="stylesheet"
       href="./style.css">
@@ -2114,6 +2114,10 @@ let wolfxWS = null;
 ============================ */
 
 let lastWolfxReportKey = null;
+
+// イベントごとの最新報数
+const wolfxLatestSerials = new Map();
+
 let wolfxReconnectTimer = null;
 
 // 最後に予報音を再生したイベントID
@@ -2155,6 +2159,152 @@ function checkWolfxFinal(data) {
     console.log("EEW最終報", eventId);
 }
 
+/* ============================
+   Wolfx EEWデータ検証
+============================ */
+
+function validateWolfxEEWData(data) {
+
+    if (
+        !data ||
+        typeof data !== "object" ||
+        Array.isArray(data)
+    ) {
+        return false;
+    }
+
+    // イベントID
+    if (
+        data.EventID == null ||
+        String(data.EventID).trim() === ""
+    ) {
+        return false;
+    }
+
+    // 報数
+    const serial = Number(data.Serial);
+
+    if (
+        data.Serial == null ||
+        data.Serial === "" ||
+        !Number.isSafeInteger(serial) ||
+        serial < 1 ||
+        serial > defenseSettings.maxSerial
+    ) {
+        console.warn(
+            "Wolfx 不正な報数",
+            data.Serial
+        );
+
+        return false;
+    }
+
+    // 数値検証
+    const validNumber = (
+        value,
+        min,
+        max
+    ) => {
+
+        // 欠損値は許可
+        if (
+            value == null ||
+            value === "" ||
+            value === -1 ||
+            value === "-1"
+        ) {
+            return true;
+        }
+
+        const number = Number(value);
+
+        return (
+            Number.isFinite(number) &&
+            number >= min &&
+            number <= max
+        );
+    };
+
+    // 座標検証
+    const validCoordinate = (
+        value,
+        min,
+        max
+    ) => {
+
+        // 未取得・仮定震源の特殊値
+        if (
+            value == null ||
+            value === "" ||
+            value === -200 ||
+            value === "-200"
+        ) {
+            return true;
+        }
+
+        return validNumber(
+            value,
+            min,
+            max
+        );
+    };
+
+    if (
+        !validCoordinate(
+            data.Latitude,
+            -defenseSettings.maxLatitude,
+            defenseSettings.maxLatitude
+        ) ||
+
+        !validCoordinate(
+            data.Longitude,
+            -defenseSettings.maxLongitude,
+            defenseSettings.maxLongitude
+        )
+    ) {
+        console.warn(
+            "Wolfx 不正な震源座標"
+        );
+
+        return false;
+    }
+
+    // 深さ
+    if (
+        !validNumber(
+            data.Depth,
+            0,
+            defenseSettings.maxDepth
+        )
+    ) {
+        console.warn(
+            "Wolfx 不正な深さ",
+            data.Depth
+        );
+
+        return false;
+    }
+
+    // マグニチュード
+    if (
+        !validNumber(
+            data.Magnitude,
+            0,
+            defenseSettings.maxMagnitude
+        )
+    ) {
+        console.warn(
+            "Wolfx 不正なM",
+            data.Magnitude
+        );
+
+        return false;
+    }
+
+    return true;
+}
+
+
 function connectWolfx() {
 
     wolfxWS = new WebSocket(
@@ -2183,11 +2333,17 @@ function connectWolfx() {
         }
 
         // heartbeat等は処理しない
-        if (data.type !== "jma_eew") {
+        if (data?.type !== "jma_eew") {
             return;
         }
 
-        if (!data.EventID || data.Serial == null) {
+        // Wolfx EEWデータ検証
+        if (!validateWolfxEEWData(data)) {
+
+            console.warn(
+                "Wolfx 不正なEEWデータを破棄"
+            );
+
             return;
         }
 
@@ -2209,6 +2365,42 @@ function connectWolfx() {
         if (lastWolfxReportKey === reportKey) {
             return;
         }
+
+        // 同一イベントの報数逆行を防止
+        const eventId = String(data.EventID);
+        const serial = Number(data.Serial);
+
+        const previousSerial =
+            wolfxLatestSerials.get(eventId);
+
+        if (
+            previousSerial !== undefined &&
+            serial < previousSerial
+        ) {
+
+            console.warn(
+                "Wolfx 古い報数を破棄",
+                eventId,
+                serial,
+                previousSerial
+            );
+
+            return;
+        }
+
+        wolfxLatestSerials.set(
+            eventId,
+            serial
+        );
+
+        // メモリ増加防止
+        if (wolfxLatestSerials.size > 200) {
+
+            const oldest =
+                wolfxLatestSerials.keys().next().value;
+
+            wolfxLatestSerials.delete(oldest);
+            }
 
         lastWolfxReportKey = reportKey;
 
@@ -2352,10 +2544,22 @@ if (data.isCancel === true) {
                     name: data.Hypocenter || "震源不明",
 
                     latitude:
-                        Number.isFinite(lat) ? lat : null,
+                        data.Latitude != null &&
+                        data.Latitude !== "" &&
+                        Number.isFinite(lat) &&
+                        lat >= -90 &&
+                        lat <= 90
+                            ? lat
+                            : null,
 
                     longitude:
-                        Number.isFinite(lon) ? lon : null,
+                        data.Longitude != null &&
+                        data.Longitude !== "" &&
+                    Number.isFinite(lon) &&
+                        lon >= -180 &&
+                        lon <= 180
+                            ? lon
+                            : null,
 
                     magnitude:
                         Number.isFinite(magnitude) && magnitude > 0
@@ -3015,6 +3219,18 @@ const wolfxScale = Number(data.maxScale);
     P2P未接続
 </div>
 
+<div
+    id="secureLockStatus"
+    role="status"
+    aria-live="polite"
+    style="
+        display:none;
+        color:#ff4444;
+        font-weight:bold;
+    "
+></div>
+
+
 <div id="testPanel" style="
     position: fixed;
     top: 10px;
@@ -3237,61 +3453,218 @@ const kyoshinCtx =
 
 <div id="otherPage" style="display:none;">
 
-    <div class="SecureLockSetting">
+    <!-- ============================
+         SecureLockの保護
+    ============================ -->
 
-        <div class="SecureLockText">
-            <div class="SecureLockTitle">
+    <div class="qwSettingCard">
+
+        <div class="qwSettingText">
+
+            <div class="qwSettingTitle">
                 SecureLockの保護
             </div>
-        
-            <div class="SecureLockDescription">
+
+            <div class="qwSettingDescription">
                 QuakeWideの独自保護システム「SecureLock v2」によって、<br>
                 異常な情報のフィルターなどの追加の保護を得られます。
             </div>
+
         </div>
 
-    <label class="SecureLockSwitch">
-        <input
-            type="checkbox"
-            id="SecureLockDetectionToggle"
-            onchange="setSecureLockEnabled(this.checked)"
-        >
-        <span class="SecureLockSlider"></span>
-    </label>
+        <label class="qwSettingSwitch">
+
+            <input
+                type="checkbox"
+                id="SecureLockDetectionToggle"
+            >
+
+            <span class="qwSettingSlider"></span>
+
+        </label>
 
     </div>
-    
-    <div class="shakeDetectionSetting">
 
-        <div class="shakeDetectionText">
-            <div class="shakeDetectionTitle">
+
+    <!-- ============================
+         揺れの検知
+    ============================ -->
+
+    <div class="qwSettingCard">
+
+        <div class="qwSettingText">
+
+            <div class="qwSettingTitle">
                 揺れの検知
-                <span class="experimentalBadge">試験的機能・低精度</span>
+
+                <span class="experimentalBadge">
+                    試験的機能・低精度
+                </span>
+
             </div>
-        
-            <div class="shakeDetectionDescription">
+
+            <div class="qwSettingDescription">
                 強震モニタから揺れの異常を検出し、<br>
                 推定震源やP波を表示します。
             </div>
+
         </div>
 
-    <label class="shakeSwitch">
+        <label class="qwSettingSwitch">
+
+            <input
+                type="checkbox"
+                id="shakeDetectionToggle"
+            >
+
+            <span class="qwSettingSlider"></span>
+
+        </label>
+
+    </div>
+
+<!-- 設定パネルのアニメーション -->
+
+<div class="qwSettingCard">
+
+    <div class="qwSettingText">
+
+        <div class="qwSettingTitle">
+            設定パネルのアニメーション
+        </div>
+
+        <div class="qwSettingDescription">
+            詳細設定パネルを開閉するときの
+            アニメーションを有効にします。
+        </div>
+
+    </div>
+
+    <label class="qwSettingSwitch">
+
         <input
             type="checkbox"
-            id="shakeDetectionToggle"
-            onchange="setShakeDetectionEnabled(this.checked)"
+            id="settingsAnimationToggle"
+            checked
         >
-        <span class="shakeSlider"></span>
+
+        <span class="qwSettingSlider"></span>
+
     </label>
+
+</div>
+
+<!-- 防御閾値設定 -->
+
+<div class="qwSettingsContainer">
+
+    <button
+        type="button"
+        id="defenseSettingsButton"
+        class="qwSettingsToggle"
+        onclick="toggleDefenseSettings()"
+    >
+        ⚙ ファイアウォール設定
+    </button>
+
+    <div
+        id="defenseSettingsPanel"
+        class="qwSettingsPanel"
+    >
+        <h3>防御閾値設定</h3>
+
+        <p>
+            Wolfx EEWデータの異常判定に使用する
+            閾値を設定します。
+        </p>
+
+        <label>
+            最大報数
+            <input
+                type="number"
+                id="defenseMaxSerial"
+                min="1"
+                max="100000"
+                step="1"
+            >
+        </label>
+
+        <label>
+            最大マグニチュード
+            <input
+                type="number"
+                id="defenseMaxMagnitude"
+                min="1"
+                max="12"
+                step="0.1"
+            >
+        </label>
+
+        <label>
+            最大震源深さ（km）
+            <input
+                type="number"
+                id="defenseMaxDepth"
+                min="1"
+                max="1000"
+                step="1"
+            >
+        </label>
+
+        <label>
+            最大緯度
+            <input
+                type="number"
+                id="defenseMaxLatitude"
+                min="1"
+                max="90"
+                step="1"
+            >
+        </label>
+
+        <label>
+            最大経度
+            <input
+                type="number"
+                id="defenseMaxLongitude"
+                min="1"
+                max="180"
+                step="1"
+            >
+        </label>
+
+        <div class="qwSettingsActions">
+
+            <button
+                type="button"
+                class="qwSettingsSave"
+                onclick="saveDefenseSettings()"
+            >
+                設定を保存
+            </button>
+
+            <button
+                type="button"
+                class="qwSettingsReset"
+                onclick="resetDefenseSettings()"
+            >
+                初期設定に戻す
+            </button>
+
+        </div>
+
+    </div>
+
 </div>
 
 <!-- 揺れの検知 詳細設定 -->
 
-<div class="kyoshinSettingsContainer">
+<div class="qwSettingsContainer">
 
     <button
         type="button"
         id="kyoshinSettingsButton"
+        class="qwSettingsToggle"
         onclick="toggleKyoshinSettings()"
     >
         ⚙ 揺れの検知 詳細設定
@@ -3299,7 +3672,7 @@ const kyoshinCtx =
 
     <div
         id="kyoshinSettingsPanel"
-        style="display:none;"
+        class="qwSettingsPanel"
     >
 
         <h3>揺れの検知 詳細設定</h3>
@@ -3419,7 +3792,7 @@ const kyoshinCtx =
                 type="number"
                 id="settingMinNeighbors"
                 min="0"
-                max="20"
+                max="10"
             >
         </label>
 
@@ -3475,10 +3848,11 @@ const kyoshinCtx =
             >
         </label>
 
-        <div class="kyoshinSettingsActions">
+        <div class="qwSettingsActions">
 
             <button
                 type="button"
+                class="qwSettingsSave"
                 onclick="saveKyoshinSettings()"
             >
                 設定を保存
@@ -3486,6 +3860,7 @@ const kyoshinCtx =
 
             <button
                 type="button"
+                class="qwSettingsReset"
                 onclick="resetKyoshinSettings()"
             >
                 初期設定に戻す
@@ -4261,16 +4636,62 @@ let siteList = null;
 let latestIntensity = null;
 let lastKyoshinFrameTime = 0;
 
+/* ============================
+   強震モニタ 観測点読み込み
+============================ */
+
+const KYOSHIN_FETCH_TIMEOUT = 8000;
+
+async function fetchKyoshinJSON(url) {
+
+    const controller = new AbortController();
+
+    const timer = setTimeout(() => {
+        controller.abort();
+    }, KYOSHIN_FETCH_TIMEOUT);
+
+    try {
+
+        const response = await fetch(url, {
+            signal: controller.signal,
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                `HTTP ${response.status}`
+            );
+        }
+
+        return await response.json();
+
+    } finally {
+
+        clearTimeout(timer);
+    }
+}
+
 async function loadSites() {
 
-    const res = await fetch(
-        "https://weather-kyoshin.east.edge.storage-yahoo.jp/SiteList/sitelist.json"
-    );
+    const url =
+        "https://weather-kyoshin.east.edge.storage-yahoo.jp/SiteList/sitelist.json";
 
-    siteList = await res.json();
+    const data = await fetchKyoshinJSON(url);
+
+    if (
+        !data ||
+        !Array.isArray(data.items) ||
+        data.items.length === 0
+    ) {
+        throw new Error(
+            "観測点データが不正です"
+        );
+    }
+
+    siteList = data;
 
     console.log(
-        "観測点",
+        "観測点読み込み成功",
         siteList.items.length
     );
 }
@@ -6418,14 +6839,8 @@ async function loadKyoshin() {
 
     try {
 
-        const res =
-            await fetch(url);
-
-        if (!res.ok)
-            return;
-
         const json =
-            await res.json();
+            await fetchKyoshinJSON(url);
 
         // フレーム時刻
         const frameTime = now.getTime();
@@ -6436,9 +6851,27 @@ async function loadKyoshin() {
         }
 
         const intensity =
-            json.realTimeData?.intensity;
+            json?.realTimeData?.intensity;
 
-        if (typeof intensity !== "string") {
+        if (
+            typeof intensity !== "string" ||
+            !siteList ||
+            !Array.isArray(siteList.items) ||
+            intensity.length !== siteList.items.length ||
+            !/^[a-z]+$/.test(intensity)
+        ) {
+
+            console.warn(
+                "強震モニタデータ形式不正",
+                {
+                    intensityLength:
+                        intensity?.length,
+
+                    stationCount:
+                        siteList?.items?.length
+                }
+            );
+
             return;
         }
 
@@ -7589,17 +8022,89 @@ resizeUI();
 updateTabButtons();
 setTab(0);
 
-(async () => {
+/* ============================
+   強震モニタ 通信管理
+============================ */
 
-    await loadSites();
+let kyoshinLoading = false;
+let kyoshinRunning = true;
 
-    loadKyoshin();
+// 通信の重複防止
+async function safeLoadKyoshin() {
 
+    if (!kyoshinRunning) return;
+    if (kyoshinLoading) return;
+    if (!siteList) return;
+
+    kyoshinLoading = true;
+
+    try {
+
+        await loadKyoshin();
+
+    } catch (err) {
+
+        console.error(
+            "強震モニタ更新失敗",
+            err
+        );
+
+    } finally {
+
+        kyoshinLoading = false;
+    }
+}
+
+// 観測点読み込みの自動再試行
+async function initializeKyoshin() {
+
+    let retryCount = 0;
+
+    while (kyoshinRunning && !siteList) {
+
+        try {
+
+            await loadSites();
+
+        } catch (err) {
+
+            retryCount++;
+
+            console.warn(
+                "観測点読み込み失敗",
+                retryCount,
+                err
+            );
+
+            // 最大30秒まで待機時間を延長
+            const delay = Math.min(
+                30000,
+                2000 * Math.pow(
+                    2,
+                    Math.min(retryCount - 1, 4)
+                )
+            );
+
+            await new Promise(resolve =>
+                setTimeout(resolve, delay)
+            );
+        }
+    }
+
+    if (!kyoshinRunning) return;
+
+    // 初回取得
+    safeLoadKyoshin();
+
+    // 1秒ごとに取得
     setInterval(
-        loadKyoshin,
+        safeLoadKyoshin,
         1000
     );
-})();
+}
+
+// 強震モニタ開始
+initializeKyoshin();
 
 alignTabBar();
 
@@ -7671,10 +8176,6 @@ loadJMA2001();
 
 loadLatestEQInfo();
 
-connectP2P();
-
-connectWolfx();
-
 if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         // 'service-worker.js' を登録 (index.htmlからの相対パス)
@@ -7689,6 +8190,587 @@ if ('serviceWorker' in navigator) {
     }
 
 /* ============================
+   SecureLock 状態監視
+============================ */
+
+let lastSecureLockStopped = false;
+
+function monitorSecureLockStatus() {
+
+    const secureLock = window.SecureLockV2;
+
+    if (
+        !secureLock ||
+        typeof secureLock.getStatus !== "function"
+    ) {
+        return;
+    }
+
+    const status = secureLock.getStatus();
+
+    // 停止状態に変化した場合だけ通知
+    if (
+        status.stopped &&
+        !lastSecureLockStopped
+    ) {
+
+        console.error(
+            "SecureLock保護停止",
+            status.lastReason
+        );
+
+        // 通信状態表示に警告を追加
+        const statusElement =
+            document.getElementById("status");
+
+        if (statusElement) {
+
+            statusElement.textContent =
+                "⚠ SecureLock保護停止";
+
+            statusElement.style.color =
+                "#ff4444";
+        }
+    }
+
+    lastSecureLockStopped =
+        status.stopped;
+}
+
+// 1秒ごとに確認
+setInterval(
+    monitorSecureLockStatus,
+    1000
+);
+
+/* ============================
+   SecureLock ON/OFF管理
+============================ */
+
+function setSecureLockEnabled(enabled) {
+
+    const secureLock = window.SecureLockV2;
+
+    if (
+        !secureLock ||
+        typeof secureLock.setEnabled !== "function"
+    ) {
+        console.error(
+            "SecureLock v2 が利用できません"
+        );
+        return false;
+    }
+
+    try {
+
+        const success =
+            secureLock.setEnabled(Boolean(enabled));
+
+        if (!success) {
+            console.warn(
+                "SecureLock切り替え拒否"
+            );
+            return false;
+        }
+
+        return true;
+
+    } catch (err) {
+
+        console.error(
+            "SecureLock切り替え失敗",
+            err
+        );
+
+        return false;
+    }
+}
+
+/* ============================
+   QuakeWide 基本設定管理
+============================ */
+
+const QW_SETTINGS_KEY = "QuakeWide_Settings";
+
+// 初期設定
+const QW_DEFAULT_SETTINGS = {
+    secureLock: true,
+    shakeDetection: false
+};
+
+/* ============================
+   設定保存
+============================ */
+
+function saveQWSettings() {
+
+    const settings = {
+        secureLock:
+            document.getElementById(
+                "SecureLockDetectionToggle"
+            )?.checked ?? true,
+
+        shakeDetection:
+            shakeDetectionEnabled
+    };
+
+    try {
+
+        localStorage.setItem(
+            QW_SETTINGS_KEY,
+            JSON.stringify(settings)
+        );
+
+        console.log(
+            "QuakeWide 設定保存",
+            settings
+        );
+
+    } catch (err) {
+
+        console.error(
+            "QuakeWide 設定保存失敗",
+            err
+        );
+    }
+}
+
+/* ============================
+   設定読み込み
+============================ */
+
+function loadQWSettings() {
+
+    let settings = {
+        ...QW_DEFAULT_SETTINGS
+    };
+
+    try {
+
+        const saved =
+            localStorage.getItem(
+                QW_SETTINGS_KEY
+            );
+
+        if (saved) {
+
+            const parsed = JSON.parse(saved);
+
+            if (
+                parsed &&
+                typeof parsed === "object" &&
+                !Array.isArray(parsed)
+            ) {
+
+                for (const key of Object.keys(settings)) {
+
+                    if (typeof parsed[key] === "boolean") {
+                        settings[key] = parsed[key];
+                    }
+                }
+            }
+        }
+
+    } catch (err) {
+
+        console.error(
+            "QuakeWide 設定読み込み失敗",
+            err
+        );
+    }
+
+    // 揺れの検知
+    setShakeDetectionEnabled(
+        settings.shakeDetection
+    );
+
+    console.log(
+        "QuakeWide 設定読み込み",
+        settings
+    );
+    
+    return settings;
+}
+
+/* ============================
+   設定変更監視
+============================ */
+
+function initializeQWSettings() {
+
+    const settings = loadQWSettings();
+
+    window.QWInitialSettings = settings;
+
+    const secureToggle =
+        document.getElementById(
+            "SecureLockDetectionToggle"
+        );
+
+    const shakeToggle =
+        document.getElementById(
+            "shakeDetectionToggle"
+        );
+
+    if (secureToggle) {
+
+        secureToggle.onchange = function () {
+
+            const success =
+                setSecureLockEnabled(this.checked);
+
+            if (!success) {
+                this.checked = !this.checked;
+                return;
+            }
+
+            saveQWSettings();
+        };
+    }
+
+    if (shakeToggle) {
+
+        shakeToggle.onchange = function () {
+
+            setShakeDetectionEnabled(this.checked);
+
+            saveQWSettings();
+        };
+    }
+}
+
+// 起動時に復元
+initializeQWSettings();
+
+/* ============================
+   QuakeWide 設定パネルアニメーション
+============================ */
+
+const QW_ANIMATION_KEY =
+    "QuakeWide_SettingsAnimation";
+
+let qwSettingsAnimationEnabled = true;
+
+// アニメーション設定を反映
+function applyQWSettingsAnimation(enabled) {
+
+    qwSettingsAnimationEnabled =
+        Boolean(enabled);
+
+    document.documentElement.classList.toggle(
+        "qwNoSettingsAnimation",
+        !qwSettingsAnimationEnabled
+    );
+
+    const toggle =
+        document.getElementById(
+            "settingsAnimationToggle"
+        );
+
+    if (toggle) {
+        toggle.checked =
+            qwSettingsAnimationEnabled;
+    }
+}
+
+// 設定保存
+function saveQWSettingsAnimation(enabled) {
+
+    applyQWSettingsAnimation(enabled);
+
+    try {
+
+        localStorage.setItem(
+            QW_ANIMATION_KEY,
+            JSON.stringify(
+                qwSettingsAnimationEnabled
+            )
+        );
+
+        console.log(
+            "設定パネルアニメーション",
+            qwSettingsAnimationEnabled
+                ? "ON"
+                : "OFF"
+        );
+
+    } catch (err) {
+
+        console.error(
+            "アニメーション設定保存失敗",
+            err
+        );
+    }
+}
+
+// 起動時に設定を読み込む
+function loadQWSettingsAnimation() {
+
+    let enabled = true;
+
+    try {
+
+        const saved =
+            localStorage.getItem(
+                QW_ANIMATION_KEY
+            );
+
+        if (saved !== null) {
+
+            const parsed = JSON.parse(saved);
+
+            if (typeof parsed === "boolean") {
+                enabled = parsed;
+            }
+        }
+
+    } catch (err) {
+
+        console.error(
+            "アニメーション設定読み込み失敗",
+            err
+        );
+    }
+
+    applyQWSettingsAnimation(enabled);
+}
+
+// イベント登録
+function initializeQWSettingsAnimation() {
+
+    loadQWSettingsAnimation();
+
+    const toggle =
+        document.getElementById(
+            "settingsAnimationToggle"
+        );
+
+    if (toggle) {
+
+        toggle.addEventListener(
+            "change",
+            function () {
+
+                saveQWSettingsAnimation(
+                    this.checked
+                );
+            }
+        );
+    }
+}
+
+initializeQWSettingsAnimation();
+
+/* ============================
+   防御閾値設定管理
+============================ */
+
+const DEFENSE_SETTINGS_KEY =
+    "QuakeWide_DefenseSettings";
+
+const DEFENSE_DEFAULT_SETTINGS = {
+    maxSerial: 10000,
+    maxMagnitude: 10,
+    maxDepth: 700,
+    maxLatitude: 90,
+    maxLongitude: 180
+};
+
+const DEFENSE_SETTING_IDS = {
+    maxSerial: "defenseMaxSerial",
+    maxMagnitude: "defenseMaxMagnitude",
+    maxDepth: "defenseMaxDepth",
+    maxLatitude: "defenseMaxLatitude",
+    maxLongitude: "defenseMaxLongitude"
+};
+
+let defenseSettings = {
+    ...DEFENSE_DEFAULT_SETTINGS
+};
+
+/* ============================
+   QuakeWide 共通設定パネル開閉
+============================ */
+
+function toggleQWSettings(panelId) {
+
+    const panel =
+        document.getElementById(panelId);
+
+    if (!panel) return;
+
+    panel.classList.toggle(
+        "qwSettingsOpen"
+    );
+}
+
+function toggleDefenseSettings() {
+
+    toggleQWSettings(
+        "defenseSettingsPanel"
+    );
+}
+
+function updateDefenseSettingsInputs() {
+
+    for (const [key, id] of
+        Object.entries(DEFENSE_SETTING_IDS)) {
+
+        const input =
+            document.getElementById(id);
+
+        if (input) {
+            input.value = defenseSettings[key];
+        }
+    }
+}
+
+function saveDefenseSettings() {
+
+    const settings = {};
+
+    for (const [key, id] of
+        Object.entries(DEFENSE_SETTING_IDS)) {
+
+        const input =
+            document.getElementById(id);
+
+        if (!input) return;
+
+        const value = Number(input.value);
+
+        if (
+            !Number.isFinite(value) ||
+            value < Number(input.min) ||
+            value > Number(input.max) ||
+            (
+                key !== "maxMagnitude" &&
+                !Number.isInteger(value)
+            )
+        ) {
+
+            alert(
+                "防御閾値が範囲外です: " + key
+            );
+
+            return;
+        }
+
+        settings[key] = value;
+    }
+
+    try {
+
+        localStorage.setItem(
+            DEFENSE_SETTINGS_KEY,
+            JSON.stringify(settings)
+        );
+
+        defenseSettings = settings;
+
+        console.log(
+            "防御閾値設定保存",
+            settings
+        );
+
+        alert("防御閾値を保存しました");
+
+    } catch (err) {
+
+        console.error(
+            "防御閾値保存失敗",
+            err
+        );
+    }
+}
+
+function resetDefenseSettings() {
+
+    defenseSettings = {
+        ...DEFENSE_DEFAULT_SETTINGS
+    };
+
+    try {
+        localStorage.removeItem(
+            DEFENSE_SETTINGS_KEY
+        );
+    } catch (err) {
+        console.error(err);
+    }
+
+    updateDefenseSettingsInputs();
+
+    console.log(
+        "防御閾値を初期化"
+    );
+}
+
+function loadDefenseSettings() {
+
+    defenseSettings = {
+        ...DEFENSE_DEFAULT_SETTINGS
+    };
+
+    try {
+
+        const saved =
+            localStorage.getItem(
+                DEFENSE_SETTINGS_KEY
+            );
+
+        if (saved) {
+
+            const parsed = JSON.parse(saved);
+
+            if (
+                parsed &&
+                typeof parsed === "object" &&
+                !Array.isArray(parsed)
+            ) {
+
+                for (const [key, id] of
+                    Object.entries(DEFENSE_SETTING_IDS)) {
+
+                    const input =
+                        document.getElementById(id);
+
+                    if (!input) continue;
+
+                    const value = parsed[key];
+
+                    if (
+                        typeof value !== "number" ||
+                        !Number.isFinite(value) ||
+                        value < Number(input.min) ||
+                        value > Number(input.max) ||
+                        (
+                            key !== "maxMagnitude" &&
+                            !Number.isInteger(value)
+                        )
+                    ) {
+                        continue;
+                    }
+
+                    defenseSettings[key] = value;
+                }
+            }
+        }
+
+    } catch (err) {
+
+        console.error(
+            "防御閾値読み込み失敗",
+            err
+        );
+    }
+
+    updateDefenseSettingsInputs();
+}
+
+// 起動時に読み込む
+loadDefenseSettings();
+
+/* ============================
    揺れの検知 詳細設定管理
 ============================ */
 
@@ -7696,7 +8778,7 @@ const KYOSHIN_SETTINGS_KEY =
     "QuakeWide_KyoshinSettings";
 
 const KYOSHIN_DEFAULT_SETTINGS = {
-    blueTimeout: 20,
+    blueTimeout: 10,
     greenTimeout: 30,
 
     blueStations: 15,
@@ -7744,13 +8826,9 @@ const KYOSHIN_SETTING_IDS = {
 
 function toggleKyoshinSettings() {
 
-    const panel =
-        document.getElementById("kyoshinSettingsPanel");
-
-    panel.style.display =
-        panel.style.display === "none"
-            ? "block"
-            : "none";
+    toggleQWSettings(
+        "kyoshinSettingsPanel"
+    );
 }
 
 function applyKyoshinSettings(settings) {
@@ -7877,22 +8955,61 @@ function resetKyoshinSettings() {
 
 function loadKyoshinSettings() {
 
-    let settings =
-        KYOSHIN_DEFAULT_SETTINGS;
+    const settings = {
+        ...KYOSHIN_DEFAULT_SETTINGS
+    };
 
     try {
 
-        const saved =
-            localStorage.getItem(
-                KYOSHIN_SETTINGS_KEY
-            );
+        const saved = localStorage.getItem(
+            KYOSHIN_SETTINGS_KEY
+        );
 
         if (saved) {
 
-            settings = {
-                ...KYOSHIN_DEFAULT_SETTINGS,
-                ...JSON.parse(saved)
-            };
+            const parsed = JSON.parse(saved);
+
+            if (
+                parsed &&
+                typeof parsed === "object" &&
+                !Array.isArray(parsed)
+            ) {
+
+                for (const [key, id] of
+                    Object.entries(KYOSHIN_SETTING_IDS)) {
+
+                    const input =
+                        document.getElementById(id);
+
+                    if (!input) continue;
+
+                    const value = parsed[key];
+
+                    if (
+                        typeof value !== "number" ||
+                        !Number.isFinite(value)
+                    ) {
+                        continue;
+                    }
+
+                    const min = Number(input.min);
+                    const max = Number(input.max);
+
+                    if (
+                        value < min ||
+                        value > max ||
+                        !Number.isInteger(value) ||
+                        (
+                            key === "pendingTimeout" &&
+                            value % 1000 !== 0
+                        )
+                    ) {
+                        continue;
+                    }
+
+                    settings[key] = value;
+                }
+            }
         }
 
     } catch (err) {
@@ -7914,6 +9031,59 @@ loadKyoshinSettings();
 </script>
 
 <script src="./SecureLock_v2.js"></script>
+
+<script>
+/* ============================
+   SecureLock初期化後の通信開始
+============================ */
+
+(function initializeConnections() {
+
+    const secureLock = window.SecureLockV2;
+
+       if (
+            !secureLock ||
+            typeof secureLock.validate !== "function"
+        ) {
+
+            console.error(
+                "SecureLock v2 が読み込まれていません"
+            );
+
+            return;
+        }
+
+        const settings =
+        window.QWInitialSettings || {
+            secureLock: true
+        };
+
+    // 通信開始前にSecureLock設定を反映
+    const success = secureLock.setEnabled(
+        settings.secureLock
+    );
+
+    if (!success) {
+
+        console.error(
+            "SecureLock初期化失敗"
+        );
+
+        return;
+    }
+
+    console.log(
+        "SecureLock初期化完了",
+        secureLock.getStatus()
+    );
+
+    // 保護状態を確定してから接続
+    connectP2P();
+
+    connectWolfx();
+
+})();
+</script>
 
 </body>
 </html>

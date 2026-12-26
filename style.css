@@ -734,342 +734,772 @@ body {
     line-height: 1.5;
 }
 
-/* ============================
-   揺れの検知 詳細設定パネル
-============================ */
+/* ========================================
+   QuakeWide 共通設定パネルデザイン
+======================================== */
 
-.kyoshinSettingsContainer {
-    width: 100%;
+/* 設定パネル共通 */
+#kyoshinSettingsPanel,
+#defenseSettingsPanel {
     box-sizing: border-box;
+    width: 100%;
+    margin-top: 12px;
+    padding: 20px;
 
-    margin-top: 16px;
-    padding: 12px;
+    background: #20212c;
+    color: #f5f5fa;
 
-    background: #22222c;
-    border: 1px solid #555;
+    border: 1px solid #45465e;
     border-radius: 12px;
 
-    color: #ffffff;
-}
-
-/* 詳細設定ボタン */
-
-#kyoshinSettingsButton {
-    display: block;
-
-    width: 100%;
-    padding: 12px 16px;
-
-    background: #353545;
-    color: #ffffff;
-
-    border: 1px solid #666;
-    border-radius: 8px;
-
-    font-size: 15px;
-    font-weight: bold;
-
-    cursor: pointer;
-}
-
-/* 設定パネル本体 */
-
-#kyoshinSettingsPanel {
-    box-sizing: border-box;
-
-    width: 100%;
-
-    max-height: 420px;
-
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    margin-top: 12px;
-    padding: 16px;
-
-    background: #1b1b25;
-
-    border: 1px solid #444;
-    border-radius: 10px;
-
-    color: #ffffff;
-
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
 }
 
 /* 見出し */
+#kyoshinSettingsPanel h3,
+#defenseSettingsPanel h3 {
+    margin: 0 0 12px;
+    padding-bottom: 10px;
 
-#kyoshinSettingsPanel h3 {
-    margin: 0 0 18px;
-
-    font-size: 20px;
     color: #ffffff;
+    font-size: 18px;
+    font-weight: 700;
+
+    border-bottom: 1px solid #45465e;
 }
 
-#kyoshinSettingsPanel h4 {
+/* セクション見出し */
+#kyoshinSettingsPanel h4,
+#defenseSettingsPanel h4 {
     margin: 24px 0 14px;
 
-    padding-bottom: 8px;
-
-    font-size: 16px;
-    color: #a5b4fc;
-
-    border-bottom: 1px solid #444;
+    color: #c7d2fe;
+    font-size: 15px;
+    font-weight: 600;
 }
 
-/* 各設定項目 */
+/* 説明文 */
+#kyoshinSettingsPanel p,
+#defenseSettingsPanel p {
+    margin: 0 0 22px;
 
-#kyoshinSettingsPanel label {
+    color: #bfc1d4;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+/* 設定項目 */
+#kyoshinSettingsPanel label,
+#defenseSettingsPanel label {
     display: flex;
+    flex-direction: column;
+    gap: 8px;
 
-    justify-content: space-between;
-    align-items: center;
+    margin-bottom: 16px;
 
-    gap: 16px;
-
-    margin-bottom: 12px;
-    padding: 10px 12px;
-
-    background: #292936;
-    border-radius: 8px;
-
-    color: #ffffff;
+    color: #e5e7f0;
     font-size: 14px;
-    line-height: 1.5;
-
-    flex-wrap: wrap;
+    font-weight: 500;
 }
 
-/* 数値入力 */
-
-#kyoshinSettingsPanel input[type="number"] {
-    width: 90px;
-    min-width: 90px;
-
+/* 数値入力欄 */
+#kyoshinSettingsPanel input[type="number"],
+#defenseSettingsPanel input[type="number"] {
     box-sizing: border-box;
 
-    padding: 8px;
+    width: 100%;
+    min-width: 0;
+    padding: 11px 12px;
 
-    background: #15151d;
+    background: #151620;
     color: #ffffff;
 
-    border: 1px solid #666;
-    border-radius: 6px;
+    border: 1px solid #50536b;
+    border-radius: 8px;
 
-    font-size: 14px;
+    font-size: 15px;
+    font-family: inherit;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
-/* 入力欄フォーカス */
+/* 入力フォーカス */
+#kyoshinSettingsPanel input[type="number"]:focus,
+#defenseSettingsPanel input[type="number"]:focus {
+    outline: none;
 
-#kyoshinSettingsPanel input:focus {
-    outline: 2px solid #818cf8;
     border-color: #818cf8;
+
+    box-shadow:
+        0 0 0 3px rgba(129, 140, 248, 0.2);
 }
 
-/* 保存・リセットボタン */
+/* 不正な入力 */
+#kyoshinSettingsPanel input[type="number"]:invalid,
+#defenseSettingsPanel input[type="number"]:invalid {
+    border-color: #ef4444;
+}
 
-.kyoshinSettingsActions {
+/* 操作ボタン配置 */
+#kyoshinSettingsPanel .kyoshinSettingsActions,
+#defenseSettingsPanel .kyoshinSettingsActions {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
 
     margin-top: 24px;
+    padding-top: 18px;
 
-    flex-wrap: wrap;
+    border-top: 1px solid #45465e;
 }
 
-.kyoshinSettingsActions button {
+/* 共通操作ボタン */
+#kyoshinSettingsPanel .kyoshinSettingsActions button,
+#defenseSettingsPanel .kyoshinSettingsActions button {
     flex: 1;
     min-width: 120px;
 
-    padding: 12px;
+    padding: 12px 16px;
 
     border: none;
     border-radius: 8px;
 
-    background: #6366f1;
     color: #ffffff;
-
     font-size: 14px;
-    font-weight: bold;
+    font-weight: 600;
+    font-family: inherit;
 
     cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        transform 0.15s ease;
 }
 
-.kyoshinSettingsActions button:hover {
+/* 保存ボタン */
+#kyoshinSettingsPanel .kyoshinSettingsActions button:first-child,
+#defenseSettingsPanel .kyoshinSettingsActions button:first-child {
+    background: #6366f1;
+}
+
+#kyoshinSettingsPanel .kyoshinSettingsActions button:first-child:hover,
+#defenseSettingsPanel .kyoshinSettingsActions button:first-child:hover {
     background: #4f46e5;
 }
 
-/* スクロールバー */
-
-#kyoshinSettingsPanel::-webkit-scrollbar {
-    width: 8px;
+/* 初期化ボタン */
+#kyoshinSettingsPanel .kyoshinSettingsActions button:last-child,
+#defenseSettingsPanel .kyoshinSettingsActions button:last-child {
+    background: #45465e;
 }
 
-#kyoshinSettingsPanel::-webkit-scrollbar-track {
-    background: #15151d;
-    border-radius: 8px;
+#kyoshinSettingsPanel .kyoshinSettingsActions button:last-child:hover,
+#defenseSettingsPanel .kyoshinSettingsActions button:last-child:hover {
+    background: #5b5d78;
 }
 
-#kyoshinSettingsPanel::-webkit-scrollbar-thumb {
-    background: #6366f1;
-    border-radius: 8px;
+/* ボタン押下 */
+#kyoshinSettingsPanel .kyoshinSettingsActions button:active,
+#defenseSettingsPanel .kyoshinSettingsActions button:active {
+    transform: scale(0.98);
 }
 
-/* 狭い画面 */
+/* キーボード操作 */
+#kyoshinSettingsPanel button:focus-visible,
+#defenseSettingsPanel button:focus-visible,
+#kyoshinSettingsPanel input:focus-visible,
+#defenseSettingsPanel input:focus-visible {
+    outline: 2px solid #a5b4fc;
+    outline-offset: 3px;
+}
+
+/* ========================================
+   設定パネル開閉ボタン
+======================================== */
+
+#kyoshinSettingsButton,
+#defenseSettingsButton {
+    display: block;
+    box-sizing: border-box;
+
+    width: 100%;
+    padding: 14px 18px;
+
+    background: #292b3b;
+    color: #ffffff;
+
+    border: 1px solid #4b4d68;
+    border-radius: 10px;
+
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+
+    text-align: left;
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease;
+}
+
+#kyoshinSettingsButton:hover,
+#defenseSettingsButton:hover {
+    background: #34364a;
+    border-color: #818cf8;
+}
+
+#kyoshinSettingsButton:focus-visible,
+#defenseSettingsButton:focus-visible {
+    outline: 2px solid #a5b4fc;
+    outline-offset: 3px;
+}
+
+/* ========================================
+   スマートフォン対応
+======================================== */
 
 @media (max-width: 600px) {
 
-    #kyoshinSettingsPanel {
-        padding: 10px;
-        max-height: 350px;
+    #kyoshinSettingsPanel,
+    #defenseSettingsPanel {
+        padding: 15px;
+        border-radius: 10px;
     }
 
-    #kyoshinSettingsPanel label {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 8px;
+    #kyoshinSettingsPanel h3,
+    #defenseSettingsPanel h3 {
+        font-size: 16px;
     }
 
-    #kyoshinSettingsPanel input[type="number"] {
-        width: 100%;
-    }
-}
-
-/* 設定パネルのスクロール領域 */
-
-#kyoshinSettingsPanel {
-    position: relative;
-    touch-action: pan-y;
-}
-
-/* 詳細設定パネルの高さを画面に合わせる */
-
-#kyoshinSettingsPanel {
-    max-height: min(420px, 45vh);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-}
-
-/* ============================
-   揺れの検知 詳細設定 修正
-============================ */
-
-.kyoshinSettingsContainer {
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-}
-
-#kyoshinSettingsPanel {
-    width: 100%;
-    max-width: 100%;
-
-    max-height: 350px;
-
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    box-sizing: border-box;
-
-    overscroll-behavior: contain;
-}
-
-/* ============================
-   その他タブ レイアウト修正
-============================ */
-
-#otherPage {
-    position: relative;
-
-    width: 100%;
-    min-width: 0;
-
-    height: auto;
-    max-height: calc(100vh - 120px);
-
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    box-sizing: border-box;
-
-    padding: 8px;
-    padding-bottom: 20px;
-
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-}
-
-/* 設定カード */
-
-#otherPage .SecureLockSetting,
-#otherPage .shakeDetectionSetting,
-#otherPage .kyoshinSettingsContainer {
-
-    width: 100%;
-    min-width: 0;
-
-    box-sizing: border-box;
-}
-
-/* 説明文 */
-
-#otherPage .SecureLockDescription,
-#otherPage .shakeDetectionDescription {
-
-    overflow-wrap: anywhere;
-    word-break: normal;
-}
-
-/* 詳細設定 */
-
-#otherPage #kyoshinSettingsPanel {
-
-    width: 100%;
-    max-width: 100%;
-
-    max-height: min(420px, 45vh);
-
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    box-sizing: border-box;
-}
-
-/* ============================
-   小さい画面への対応
-============================ */
-
-@media (max-width: 600px) {
-
-    #otherPage {
-        padding: 5px;
-    }
-
-    #otherPage .SecureLockSetting,
-    #otherPage .shakeDetectionSetting {
-
-        gap: 8px;
-        padding: 8px;
-    }
-
-    #otherPage .SecureLockTitle,
-    #otherPage .shakeDetectionTitle {
-
+    #kyoshinSettingsPanel label,
+    #defenseSettingsPanel label {
         font-size: 13px;
     }
 
-    #otherPage .SecureLockDescription,
-    #otherPage .shakeDetectionDescription {
-
-        font-size: 10px;
+    #kyoshinSettingsPanel .kyoshinSettingsActions,
+    #defenseSettingsPanel .kyoshinSettingsActions {
+        flex-direction: column;
     }
 
-    #otherPage .kyoshinSettingsContainer {
-        padding: 8px;
+    #kyoshinSettingsPanel .kyoshinSettingsActions button,
+    #defenseSettingsPanel .kyoshinSettingsActions button {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+/* ========================================
+   QuakeWide Common Settings UI
+   設定パネル共通デザイン
+======================================== */
+
+/* 設定パネルの外側 */
+.qwSettingsContainer {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 12px 0;
+}
+
+/* 開閉ボタン */
+.qwSettingsToggle {
+    display: block;
+    box-sizing: border-box;
+
+    width: 100%;
+    padding: 14px 18px;
+
+    background: #292b3b;
+    color: #ffffff;
+
+    border: 1px solid #4b4d68;
+    border-radius: 10px;
+
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+
+    text-align: left;
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.qwSettingsToggle:hover {
+    background: #34364a;
+    border-color: #818cf8;
+}
+
+/* パネル本体 */
+.qwSettingsPanel {
+    box-sizing: border-box;
+
+    width: 100%;
+    margin-top: 12px;
+    padding: 20px;
+
+    background: #20212c;
+    color: #f5f5fa;
+
+    border: 1px solid #45465e;
+    border-radius: 12px;
+
+    box-shadow:
+        0 6px 24px rgba(0, 0, 0, 0.25);
+}
+
+/* メイン見出し */
+.qwSettingsPanel h3 {
+    margin: 0 0 12px;
+    padding-bottom: 10px;
+
+    color: #ffffff;
+
+    font-size: 18px;
+    font-weight: 700;
+
+    border-bottom: 1px solid #45465e;
+}
+
+/* セクション見出し */
+.qwSettingsPanel h4 {
+    margin: 24px 0 14px;
+
+    color: #c7d2fe;
+
+    font-size: 15px;
+    font-weight: 600;
+}
+
+/* 説明文 */
+.qwSettingsPanel p {
+    margin: 0 0 22px;
+
+    color: #bfc1d4;
+
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+/* 設定項目 */
+.qwSettingsPanel label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    margin-bottom: 16px;
+
+    color: #e5e7f0;
+
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* 数値入力欄 */
+.qwSettingsPanel input[type="number"] {
+    box-sizing: border-box;
+
+    width: 100%;
+    min-width: 0;
+
+    padding: 11px 12px;
+
+    background: #151620;
+    color: #ffffff;
+
+    border: 1px solid #50536b;
+    border-radius: 8px;
+
+    font-size: 15px;
+    font-family: inherit;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+/* フォーカス */
+.qwSettingsPanel input[type="number"]:focus {
+    outline: none;
+
+    border-color: #818cf8;
+
+    box-shadow:
+        0 0 0 3px rgba(129, 140, 248, 0.2);
+}
+
+/* 入力値エラー */
+.qwSettingsPanel input[type="number"]:invalid {
+    border-color: #ef4444;
+}
+
+/* 操作ボタン配置 */
+.qwSettingsActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+
+    margin-top: 24px;
+    padding-top: 18px;
+
+    border-top: 1px solid #45465e;
+}
+
+/* 共通操作ボタン */
+.qwSettingsActions button {
+    flex: 1;
+    min-width: 120px;
+
+    padding: 12px 16px;
+
+    border: none;
+    border-radius: 8px;
+
+    color: #ffffff;
+
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        transform 0.15s ease;
+}
+
+/* 保存ボタン */
+.qwSettingsSave {
+    background: #6366f1;
+}
+
+.qwSettingsSave:hover {
+    background: #4f46e5;
+}
+
+/* 初期化ボタン */
+.qwSettingsReset {
+    background: #45465e;
+}
+
+.qwSettingsReset:hover {
+    background: #5b5d78;
+}
+
+/* 押下 */
+.qwSettingsActions button:active {
+    transform: scale(0.98);
+}
+
+/* キーボード操作 */
+.qwSettingsToggle:focus-visible,
+.qwSettingsPanel button:focus-visible,
+.qwSettingsPanel input:focus-visible {
+    outline: 2px solid #a5b4fc;
+    outline-offset: 3px;
+}
+
+/* ========================================
+   Mobile
+======================================== */
+
+@media (max-width: 600px) {
+
+    .qwSettingsPanel {
+        padding: 15px;
+        border-radius: 10px;
     }
 
-    #otherPage #kyoshinSettingsPanel {
-        padding: 10px;
+    .qwSettingsPanel h3 {
+        font-size: 16px;
+    }
+
+    .qwSettingsPanel label {
+        font-size: 13px;
+    }
+
+    .qwSettingsActions {
+        flex-direction: column;
+    }
+
+    .qwSettingsActions button {
+        width: 100%;
+        min-width: 0;
+    }
+}
+
+/* ========================================
+   QuakeWide 共通設定パネル
+   スクロールバー・スクロール制御
+======================================== */
+
+/* 設定パネルのスクロール */
+.qwSettingsPanel {
+    max-height: min(65vh, 520px);
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    scrollbar-width: thin;
+    scrollbar-color: #6366f1 #151620;
+
+    overscroll-behavior: contain;
+}
+
+/* Chrome / Edge / Safari */
+.qwSettingsPanel::-webkit-scrollbar {
+    width: 8px;
+}
+
+.qwSettingsPanel::-webkit-scrollbar-track {
+    background: #151620;
+    border-radius: 10px;
+}
+
+.qwSettingsPanel::-webkit-scrollbar-thumb {
+    background: #6366f1;
+    border-radius: 10px;
+
+    border: 2px solid #151620;
+}
+
+.qwSettingsPanel::-webkit-scrollbar-thumb:hover {
+    background: #818cf8;
+}
+
+/* スクロールバー角 */
+.qwSettingsPanel::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+/* スクロール領域の余白 */
+.qwSettingsPanel {
+    padding-right: 16px;
+}
+
+/* 小さい画面 */
+@media (max-width: 600px) {
+
+    .qwSettingsPanel {
+        max-height: min(60vh, 420px);
+        padding-right: 12px;
+    }
+
+    .qwSettingsPanel::-webkit-scrollbar {
+        width: 6px;
+    }
+}
+
+/* ========================================
+   QuakeWide 設定パネル開閉アニメーション
+======================================== */
+
+.qwSettingsPanel {
+    display: block;
+
+    overflow: hidden;
+
+    opacity: 0;
+    max-height: 0;
+
+    margin-top: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+
+    border-top-width: 0;
+    border-bottom-width: 0;
+
+    transition:
+        max-height 0.3s ease,
+        opacity 0.25s ease,
+        margin-top 0.3s ease,
+        padding-top 0.3s ease,
+        padding-bottom 0.3s ease,
+        border-width 0.3s ease;
+}
+
+/* 開いている状態 */
+.qwSettingsPanel.qwSettingsOpen {
+    opacity: 1;
+
+    max-height: min(65vh, 520px);
+
+    margin-top: 12px;
+    padding-top: 20px;
+    padding-bottom: 20px;
+
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+
+    overflow-y: auto;
+}
+
+/* スマートフォン */
+@media (max-width: 600px) {
+
+    .qwSettingsPanel.qwSettingsOpen {
+        max-height: min(60vh, 420px);
+
+        padding-top: 15px;
+        padding-bottom: 15px;
+    }
+}
+
+/* アニメーション軽減設定 */
+@media (prefers-reduced-motion: reduce) {
+
+    .qwSettingsPanel {
+        transition: none;
+    }
+}
+
+/* ========================================
+   QuakeWide 共通設定カード
+======================================== */
+
+.qwSettingCard {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+
+    margin: 12px 0;
+    padding: 16px;
+
+    background: #20212c;
+    color: #f5f5fa;
+
+    border: 1px solid #45465e;
+    border-radius: 12px;
+
+    box-shadow:
+        0 6px 24px rgba(0, 0, 0, 0.15);
+}
+
+.qwSettingText {
+    flex: 1;
+    min-width: 0;
+}
+
+.qwSettingTitle {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.qwSettingDescription {
+    margin-top: 6px;
+
+    color: #bfc1d4;
+    font-size: 12px;
+    line-height: 1.6;
+
+    overflow-wrap: anywhere;
+}
+
+/* ========================================
+   共通トグルスイッチ
+======================================== */
+
+.qwSettingSwitch {
+    position: relative;
+    display: inline-block;
+
+    width: 46px;
+    height: 26px;
+
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.qwSettingSwitch input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+}
+
+.qwSettingSlider {
+    position: absolute;
+    inset: 0;
+
+    background: #555568;
+    border-radius: 26px;
+
+    transition: background-color 0.2s ease;
+}
+
+.qwSettingSlider::before {
+    content: "";
+
+    position: absolute;
+    top: 3px;
+    left: 3px;
+
+    width: 20px;
+    height: 20px;
+
+    background: #ffffff;
+    border-radius: 50%;
+
+    transition: transform 0.2s ease;
+}
+
+.qwSettingSwitch input:checked + .qwSettingSlider {
+    background: #6366f1;
+}
+
+.qwSettingSwitch input:checked + .qwSettingSlider::before {
+    transform: translateX(20px);
+}
+
+.qwSettingSwitch input:focus-visible + .qwSettingSlider {
+    outline: 2px solid #a5b4fc;
+    outline-offset: 3px;
+}
+
+/* スマートフォン */
+@media (max-width: 600px) {
+
+    .qwSettingCard {
+        padding: 12px;
+        gap: 10px;
+    }
+
+    .qwSettingTitle {
+        font-size: 13px;
+    }
+
+    .qwSettingDescription {
+        font-size: 11px;
+    }
+}
+
+/* ========================================
+   設定パネルアニメーション ON/OFF
+======================================== */
+
+/* アニメーションOFF */
+.qwNoSettingsAnimation .qwSettingsPanel,
+.qwNoSettingsAnimation .qwSettingsToggle {
+    transition: none !important;
+    animation: none !important;
+}
+
+/* OS側で動きを減らす設定 */
+@media (prefers-reduced-motion: reduce) {
+
+    .qwSettingsPanel,
+    .qwSettingsToggle {
+        transition: none !important;
+        animation: none !important;
     }
 }
