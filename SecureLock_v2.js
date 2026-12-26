@@ -200,8 +200,15 @@
             'SecureLockDetectionToggle'
         );
 
-        if (toggle && !toggle.checked) {
-            report('Unexpected toggle change', true);
+        // SecureLock本体の状態とトグルの状態を比較
+        if (
+            toggle &&
+            toggle.checked !== state.enabled
+        ) {
+            report(
+                'Unexpected toggle change',
+                true
+            );
         }
     }
 
@@ -306,28 +313,36 @@
     ============================ */
 
     function setEnabled(value) {
+
         if (state.stopped) {
             updateToggle();
             return false;
         }
 
-        state.enabled = Boolean(value);
+        const enabled = Boolean(value);
+
+        // 先に内部状態を変更
+        state.enabled = enabled;
+
+        // トグル表示を同期
+        updateToggle();
 
         if (state.enabled) {
+
             state.lastWolfx.clear();
             state.lastP2P.clear();
+
             snapshot();
+
             checkInternal();
         }
-
-        updateToggle();
 
         console.info(
             '[SecureLock v2]',
             state.enabled ? 'ON' : 'OFF'
         );
 
-        return state.enabled;
+        return true;
     }
 
     /* ============================
